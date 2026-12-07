@@ -5,9 +5,14 @@
 mod pdf_view;
 mod sheet_view;
 
-use eframe::egui::{self, pos2, CornerRadius, Margin, RichText, Sense, Stroke, Vec2};
+use std::collections::HashMap;
+
+use eframe::egui::{
+    self, pos2, vec2, ColorImage, CornerRadius, FontId, Margin, Rect, RichText, Sense, Stroke,
+    TextureHandle, TextureOptions, Vec2,
+};
 use engine::{BannerKind, DocumentView, InfoReason, OpenDocument};
-use extract::SectionLabel;
+use extract::{Block, SectionLabel};
 use guard::Limits;
 use platform_android::SystemPrefs;
 use sniff::FileKind;
@@ -32,6 +37,8 @@ pub struct OpenOfficeApp {
     sheet_spring: Spring,
     theme_spring: Spring,
     view_spring: Spring,
+    doc_zoom: Spring,
+    image_cache: HashMap<(usize, usize), Option<(TextureHandle, [f32; 2])>>,
     sheet_view: sheet_view::SheetViewState,
     pdf_view: pdf_view::PdfViewState,
     fonts_installed: bool,
@@ -63,6 +70,8 @@ impl OpenOfficeApp {
                 response: 0.30,
                 ..Spring::smooth(0.0)
             },
+            doc_zoom: Spring::smooth(1.0),
+            image_cache: HashMap::new(),
             sheet_view: sheet_view::SheetViewState::default(),
             pdf_view: pdf_view::PdfViewState::default(),
             fonts_installed: false,
@@ -105,6 +114,8 @@ impl OpenOfficeApp {
         self.sheet_spring.snap(0.0);
         self.view_spring.snap(0.0);
         self.view_spring.set_target(1.0);
+        self.doc_zoom.snap(1.0);
+        self.image_cache.clear();
         self.sheet_view.reset();
         self.pdf_view.reset();
     }
@@ -296,7 +307,12 @@ impl OpenOfficeApp {
                                 );
 
                                 let text_x = rect.left() + 58.0;
-                                ui.painter().text(
+                                let text_clip = Rect::from_min_max(
+                                    pos2(text_x, rect.top()),
+                                    pos2((rect.right() - 36.0).max(text_x + 20.0), rect.bottom()),
+                                );
+                                let clipped = ui.painter().with_clip_rect(text_clip);
+                                clipped.text(
                                     pos2(text_x, rect.center().y - 10.0),
                                     egui::Align2::LEFT_CENTER,
                                     &entry.name,
@@ -308,7 +324,7 @@ impl OpenOfficeApp {
                                     entry.kind.label(),
                                     strings::format_bytes(entry.size_bytes)
                                 );
-                                ui.painter().text(
+                                clipped.text(
                                     pos2(text_x, rect.center().y + 11.0),
                                     egui::Align2::LEFT_CENTER,
                                     meta,
@@ -391,10 +407,21 @@ impl OpenOfficeApp {
                         );
                         ui.add_space(Spacing::SM);
 
-                        ui.label(
-                            RichText::new(&doc_name)
-                                .font(TypeScale::nav_title())
-                                .color(palette.text_primary),
+                        let title_w =
+                            (ui.available_width() - Spacing::TOUCH_ROW - Spacing::SM).max(40.0);
+                        ui.allocate_ui_with_layout(
+                            vec2(title_w, Spacing::TOUCH_ROW),
+                            egui::Layout::left_to_right(egui::Align::Center),
+                            |ui| {
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(&doc_name)
+                                            .font(TypeScale::nav_title())
+                                            .color(palette.text_primary),
+                                    )
+                                    .truncate(),
+                                );
+                            },
                         );
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -459,6 +486,7 @@ impl OpenOfficeApp {
                         ctx,
                         workbook,
                         &mut self.sheet_view,
+                        self.prefs.reduced_motion,
                         self.prefs.bottom_inset,
                         palette,
                     );
@@ -468,6 +496,15 @@ impl OpenOfficeApp {
                         ctx,
                         pdf_doc,
                         &mut self.pdf_view,
+                        self.prefs.reduced_motion,
+                        self.prefs.bottom_inset,
+                        palette,
+                    );
+                }
+                DocumentView::Text { .. } => {
+                    show_text_zoom_bar(
+                        ctx,
+                        &mut self.doc_zoom,
                         self.prefs.reduced_motion,
                         self.prefs.bottom_inset,
                         palette,
@@ -496,9 +533,12 @@ impl OpenOfficeApp {
                         }
                         DocumentView::Text { sections, banner } => {
                             show_text_document(
+                                ctx,
                                 ui,
                                 sections,
                                 *banner,
+                                self.doc_zoom.value,
+                                &mut self.image_cache,
                                 self.prefs.bottom_inset,
                                 palette,
                             );
@@ -535,17 +575,89 @@ impl OpenOfficeApp {
     }
 }
 
-fn show_text_document(
-    ui: &mut egui::Ui,
-    sections: &[extract::Section],
-    banner: Option<BannerKind>,
+fn show_text_zoom_bar(
+    ctx: &egui::Context,
+    zoom: &mut Spring,
+    reduced_motion: bool,
     bottom_inset: f32,
     palette: Palette,
 ) {
+    let (touch_zoom, wheel_zoom) = ctx.input(|i| {
+        let mt = i.multi_touch().map(|m| m.zoom_delta);
+        (mt, i.zoom_delta())
+    });
+    if let Some(zd) = touch_zoom {
+        if (zd - 1.0).abs() > 0.0005 {
+            zoom.snap((zoom.value * zd).clamp(0.6, 2.5));
+            ctx.request_repaint();
+        }
+    } else if (wheel_zoom - 1.0).abs() > 0.001 {
+        zoom.set_target((zoom.target * wheel_zoom).clamp(0.6, 2.5));
+    }
+    let dt = ctx.input(|i| i.unstable_dt).max(1.0 / 120.0);
+    if zoom.step(dt, reduced_motion) {
+        ctx.request_repaint();
+    }
+
+    egui::TopBottomPanel::bottom("text_zoom_bar")
+        .show_separator_line(false)
+        .frame(
+            egui::Frame::NONE
+                .fill(egui::Color32::TRANSPARENT)
+                .inner_margin(Margin {
+                    left: Spacing::LG as i8,
+                    right: Spacing::LG as i8,
+                    top: Spacing::SM as i8,
+                    bottom: (bottom_inset + Spacing::MD) as i8,
+                }),
+        )
+        .show(ctx, |ui| {
+            ui.vertical_centered(|ui| {
+                egui::Frame::NONE
+                    .fill(palette.surface_floating)
+                    .stroke(Stroke::new(1.0_f32, palette.hairline))
+                    .corner_radius(CornerRadius::same(Radius::PILL as u8))
+                    .shadow(palette.floating_shadow())
+                    .inner_margin(Margin::symmetric(Spacing::SM as i8, Spacing::XS as i8))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            if widgets::pill_action(ui, "-", palette).clicked() {
+                                zoom.set_target((zoom.target - 0.2).clamp(0.6, 2.5));
+                            }
+                            ui.label(
+                                RichText::new(format!("{}%", (zoom.value * 100.0).round() as i32))
+                                    .font(FontId::monospace(TypeScale::CAPTION))
+                                    .color(palette.text_secondary),
+                            );
+                            if widgets::pill_action(ui, "+", palette).clicked() {
+                                zoom.set_target((zoom.target + 0.2).clamp(0.6, 2.5));
+                            }
+                        });
+                    });
+            });
+        });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn show_text_document(
+    ctx: &egui::Context,
+    ui: &mut egui::Ui,
+    sections: &[extract::Section],
+    banner: Option<BannerKind>,
+    zoom: f32,
+    image_cache: &mut HashMap<(usize, usize), Option<(TextureHandle, [f32; 2])>>,
+    bottom_inset: f32,
+    palette: Palette,
+) {
+    let z = zoom.clamp(0.6, 2.5);
+    let body_px = (TypeScale::BODY * z).clamp(11.0, 36.0);
+    let line_h = body_px * 1.5;
+
     egui::ScrollArea::vertical().show(ui, |ui| {
         let avail_w = ui.available_width();
         let page_w = (avail_w - Spacing::EDGE * 2.0).clamp(200.0, 720.0);
         let side = ((avail_w - page_w) * 0.5).max(Spacing::MD);
+        let content_w = (page_w - Spacing::XL * 2.0).max(120.0);
 
         egui::Frame::NONE
             .inner_margin(Margin {
@@ -568,8 +680,8 @@ fn show_text_document(
                     ui.add_space(Spacing::MD);
                 }
 
-                for (idx, section) in sections.iter().enumerate() {
-                    if idx > 0 {
+                for (sec_idx, section) in sections.iter().enumerate() {
+                    if sec_idx > 0 {
                         ui.add_space(Spacing::LG);
                     }
                     egui::Frame::NONE
@@ -579,7 +691,7 @@ fn show_text_document(
                         .shadow(palette.paper_shadow())
                         .inner_margin(Margin::same(Spacing::XL as i8))
                         .show(ui, |ui| {
-                            ui.set_width((page_w - Spacing::XL * 2.0).max(120.0));
+                            ui.set_width(content_w);
                             match section.label {
                                 SectionLabel::None => {}
                                 SectionLabel::Sheet(n) => {
@@ -599,16 +711,98 @@ fn show_text_document(
                                     ui.add_space(Spacing::SM);
                                 }
                             }
-                            ui.label(
-                                RichText::new(&section.text)
-                                    .font(TypeScale::body())
-                                    .line_height(Some(24.0))
-                                    .color(palette.text_primary),
-                            );
+
+                            if section.blocks.is_empty() {
+                                ui.label(
+                                    RichText::new(&section.text)
+                                        .font(FontId::proportional(body_px))
+                                        .line_height(Some(line_h))
+                                        .color(palette.text_primary),
+                                );
+                            } else {
+                                for (blk_idx, block) in section.blocks.iter().enumerate() {
+                                    if blk_idx > 0 {
+                                        ui.add_space(Spacing::MD);
+                                    }
+                                    match block {
+                                        Block::Text(text) => {
+                                            ui.label(
+                                                RichText::new(text)
+                                                    .font(FontId::proportional(body_px))
+                                                    .line_height(Some(line_h))
+                                                    .color(palette.text_primary),
+                                            );
+                                        }
+                                        Block::Image { name, bytes } => {
+                                            let key = (sec_idx, blk_idx);
+                                            let entry =
+                                                image_cache.entry(key).or_insert_with(|| {
+                                                    decode_embedded_image(ctx, key, bytes)
+                                                });
+                                            if let Some((tex, [iw, ih])) = entry {
+                                                // Strict aspect-ratio-preserving fit inside page width.
+                                                let max_w = content_w;
+                                                let target_w = (*iw * z).min(max_w).max(48.0);
+                                                let aspect = (*ih / (*iw).max(1.0)).clamp(0.1, 4.0);
+                                                let target_h = (target_w * aspect).min(560.0 * z);
+                                                let final_w = (target_h / aspect).min(max_w);
+                                                egui::Frame::NONE
+                                                    .stroke(Stroke::new(1.0_f32, palette.hairline))
+                                                    .corner_radius(CornerRadius::same(
+                                                        Radius::TAG as u8,
+                                                    ))
+                                                    .show(ui, |ui| {
+                                                        ui.image((
+                                                            tex.id(),
+                                                            vec2(final_w, target_h),
+                                                        ));
+                                                    });
+                                            } else {
+                                                ui.label(
+                                                    RichText::new(format!("Image: {name}"))
+                                                        .font(TypeScale::mono_meta())
+                                                        .color(palette.text_muted),
+                                                );
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         });
                 }
             });
     });
+}
+
+fn decode_embedded_image(
+    ctx: &egui::Context,
+    key: (usize, usize),
+    bytes: &[u8],
+) -> Option<(TextureHandle, [f32; 2])> {
+    let raw = bytes.to_vec();
+    let decoded = guard::catch(move || {
+        let img = image::load_from_memory(&raw).ok()?;
+        let max_side = 1280u32;
+        let img = if img.width() > max_side || img.height() > max_side {
+            img.thumbnail(max_side, max_side)
+        } else {
+            img
+        };
+        let rgba = img.to_rgba8();
+        let (w, h) = rgba.dimensions();
+        Some((w as usize, h as usize, rgba.into_raw()))
+    })
+    .ok()
+    .flatten()?;
+
+    let (w, h, pixels) = decoded;
+    let color = ColorImage::from_rgba_unmultiplied([w, h], &pixels);
+    let tex = ctx.load_texture(
+        format!("doc_img_{}_{}", key.0, key.1),
+        color,
+        TextureOptions::LINEAR,
+    );
+    Some((tex, [w as f32, h as f32]))
 }
 
 fn show_encrypted_screen(ui: &mut egui::Ui, doc: &OpenDocument, palette: Palette) {

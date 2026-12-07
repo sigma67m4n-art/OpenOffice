@@ -1,5 +1,5 @@
-//! Pure-Rust PDF viewer with on-demand page rasterization, small LRU texture
-//! cache, pinch/button zoom with spring smoothing, and page navigation.
+//! Pure-Rust PDF viewer with buttery 60 fps GPU-scaled zoom (re-rasterizes
+//! crisp pixels only once zoom settles), 1:1 two-finger pinch, and page nav.
 
 use eframe::egui::{
     self, vec2, ColorImage, CornerRadius, FontId, Margin, RichText, Stroke, TextureHandle,
@@ -19,6 +19,7 @@ struct CachedPage {
 pub struct PdfViewState {
     pub page: usize,
     pub zoom: Spring,
+    pinching: bool,
     cache: Vec<CachedPage>,
 }
 
@@ -27,6 +28,7 @@ impl Default for PdfViewState {
         PdfViewState {
             page: 0,
             zoom: Spring::smooth(1.0),
+            pinching: false,
             cache: Vec::new(),
         }
     }
@@ -36,27 +38,37 @@ impl PdfViewState {
     pub fn reset(&mut self) {
         self.page = 0;
         self.zoom.snap(1.0);
+        self.pinching = false;
         self.cache.clear();
     }
 
+    /// Returns an already-cached texture for `page_index` (at any zoom) while
+    /// actively zooming so GPU bilinear scaling keeps 60/120 fps with zero
+    /// stutter; re-rasterizes at crisp target resolution once settled.
     fn get_or_render(
         &mut self,
         ctx: &egui::Context,
         doc: &PdfDoc,
         page_index: usize,
         render_scale: f32,
+        defer_reraster: bool,
     ) -> Option<TextureHandle> {
-        // Bucket zoom in 10% steps so smooth spring frames reuse textures cleanly.
-        let zoom_bucket = (render_scale * 10.0).round().clamp(3.0, 40.0) as u16;
-        if let Some(pos) = self
+        let zoom_bucket = (render_scale * 4.0).round().clamp(2.0, 16.0) as u16;
+        if let Some(hit) = self
             .cache
             .iter()
-            .position(|c| c.page_index == page_index && c.zoom_bucket == zoom_bucket)
+            .find(|c| c.page_index == page_index && c.zoom_bucket == zoom_bucket)
         {
-            return self.cache.get(pos).map(|c| c.texture.clone());
+            return Some(hit.texture.clone());
         }
 
-        let bucket_scale = f32::from(zoom_bucket) / 10.0;
+        if defer_reraster {
+            if let Some(any_hit) = self.cache.iter().rev().find(|c| c.page_index == page_index) {
+                return Some(any_hit.texture.clone());
+            }
+        }
+
+        let bucket_scale = f32::from(zoom_bucket) / 4.0;
         let rendered = doc.render_page(page_index, bucket_scale)?;
         let image = ColorImage::from_rgba_premultiplied(
             [rendered.width, rendered.height],
@@ -95,11 +107,29 @@ pub fn show_bottom_bar(
         state.page = page_count - 1;
     }
 
-    // Pinch-to-zoom gesture on touchscreens / trackpads.
-    let zoom_delta = ctx.input(|i| i.zoom_delta());
-    if (zoom_delta - 1.0).abs() > 0.001 {
-        let next = (state.zoom.target * zoom_delta).clamp(0.5, 3.0);
-        state.zoom.set_target(next);
+    // 1:1 direct pinch-to-zoom tracking on Android touchscreens + trackpad zoom.
+    let (touch_zoom, wheel_zoom) = ctx.input(|i| {
+        let mt = i.multi_touch().map(|m| m.zoom_delta);
+        (mt, i.zoom_delta())
+    });
+
+    if let Some(zd) = touch_zoom {
+        state.pinching = true;
+        if (zd - 1.0).abs() > 0.0005 {
+            let next = (state.zoom.value * zd).clamp(0.5, 3.5);
+            state.zoom.snap(next);
+            ctx.request_repaint();
+        }
+    } else {
+        if state.pinching {
+            state.pinching = false;
+            // Trigger one crisp re-raster pass now that fingers lifted.
+            ctx.request_repaint();
+        }
+        if (wheel_zoom - 1.0).abs() > 0.001 {
+            let next = (state.zoom.target * wheel_zoom).clamp(0.5, 3.5);
+            state.zoom.set_target(next);
+        }
     }
 
     let dt = ctx.input(|i| i.unstable_dt).max(1.0 / 120.0);
@@ -147,7 +177,7 @@ pub fn show_bottom_bar(
                             if widgets::pill_action(ui, "-", palette).clicked() {
                                 state
                                     .zoom
-                                    .set_target((state.zoom.target - 0.25).clamp(0.5, 3.0));
+                                    .set_target((state.zoom.target - 0.25).clamp(0.5, 3.5));
                             }
                             ui.label(
                                 RichText::new(format!(
@@ -160,7 +190,7 @@ pub fn show_bottom_bar(
                             if widgets::pill_action(ui, "+", palette).clicked() {
                                 state
                                     .zoom
-                                    .set_target((state.zoom.target + 0.25).clamp(0.5, 3.0));
+                                    .set_target((state.zoom.target + 0.25).clamp(0.5, 3.5));
                             }
                         });
                     });
@@ -187,7 +217,8 @@ pub fn show_page(
 
     let ppp = ctx.pixels_per_point().clamp(1.0, 3.0);
     let raster_scale = (display_scale * ppp).clamp(0.5, 3.5);
-    let texture = state.get_or_render(ctx, doc, state.page, raster_scale);
+    let defer_reraster = state.pinching || !state.zoom.is_settled();
+    let texture = state.get_or_render(ctx, doc, state.page, raster_scale, defer_reraster);
 
     egui::ScrollArea::both()
         .id_salt(("pdf_page_scroll", state.page))

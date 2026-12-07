@@ -66,10 +66,7 @@ impl OpenDocument {
             text = text.chars().take(limits.max_text_chars).collect();
         }
         self.view = DocumentView::Text {
-            sections: vec![Section {
-                label: SectionLabel::None,
-                text,
-            }],
+            sections: vec![Section::text_only(SectionLabel::None, text)],
             banner: Some(BannerKind::PlainTextPreview),
         };
     }

@@ -22,9 +22,31 @@ pub enum SectionLabel {
 }
 
 #[derive(Debug, Clone)]
+pub enum Block {
+    Text(String),
+    Image { name: String, bytes: Vec<u8> },
+}
+
+#[derive(Debug, Clone)]
 pub struct Section {
     pub label: SectionLabel,
     pub text: String,
+    pub blocks: Vec<Block>,
+}
+
+impl Section {
+    pub fn text_only(label: SectionLabel, text: String) -> Self {
+        let blocks = if text.is_empty() {
+            Vec::new()
+        } else {
+            vec![Block::Text(text.clone())]
+        };
+        Section {
+            label,
+            text,
+            blocks,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -40,7 +62,9 @@ pub struct Extracted {
 
 impl Extracted {
     pub fn is_empty(&self) -> bool {
-        self.sections.iter().all(|s| s.text.trim().is_empty())
+        self.sections
+            .iter()
+            .all(|s| s.text.trim().is_empty() && s.blocks.is_empty())
     }
 
     pub fn char_count(&self) -> usize {
@@ -90,10 +114,7 @@ pub fn extract(kind: FileKind, bytes: &[u8], limits: &Limits) -> Result<Extracte
 fn single(sink: sink::Sink, partial: bool) -> Extracted {
     let truncated = sink.truncated();
     Extracted {
-        sections: vec![Section {
-            label: SectionLabel::None,
-            text: sink.finish(),
-        }],
+        sections: vec![Section::text_only(SectionLabel::None, sink.finish())],
         partial,
         truncated,
         rough: false,

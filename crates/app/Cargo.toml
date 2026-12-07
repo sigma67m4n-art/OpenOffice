@@ -21,6 +21,7 @@ extract.workspace = true
 fmt-sheet.workspace = true
 fmt-pdf.workspace = true
 guard.workspace = true
+image.workspace = true
 sniff.workspace = true
 strings.workspace = true
 ui-kit.workspace = true
