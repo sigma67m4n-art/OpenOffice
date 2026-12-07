@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Concept B: Precision Aperture — geometric O ring with a clean 45-degree
+       folded corner cut out of the top-right quadrant. -->
+  <path fill="#000000" fill-rule="evenodd" d="
+    M 128 36
+    A 92 92 0 1 0 220 128
+    L 184 128
+    A 56 56 0 1 1 128 72
+    Z
+  "/>
+  <path fill="#000000" d="
+    M 148 38
+    L 218 108
+    L 164 108
+    Q 148 108 148 92
+    Z
+  "/>
+</svg>

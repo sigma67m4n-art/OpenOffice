@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Concept C: Tri-Sheet Stack — three crisp rounded document planes stepped
+       diagonally on a 16 px grid, representing Documents, Sheets, and Slides/PDF. -->
+  <path fill="#000000" d="
+    M 44 84
+    Q 44 68 60 68
+    L 148 68
+    Q 164 68 164 84
+    L 164 100
+    L 108 100
+    Q 84 100 84 124
+    L 84 196
+    L 60 196
+    Q 44 196 44 180
+    Z
+  "/>
+  <path fill="#000000" d="
+    M 96 116
+    Q 96 100 112 100
+    L 196 100
+    Q 212 100 212 116
+    L 212 204
+    Q 212 220 196 220
+    L 112 220
+    Q 96 220 96 204
+    Z
+  "/>
+  <path fill="#000000" d="
+    M 104 40
+    L 176 40
+    Q 192 40 192 56
+    L 192 84
+    L 104 84
+    Q 88 84 88 68
+    L 88 56
+    Q 88 40 104 40
+    Z
+  "/>
+</svg>

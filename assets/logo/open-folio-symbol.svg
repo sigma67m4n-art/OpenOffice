@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>OpenOffice — Open Folio</title>
+  <!-- Two symmetric rounded sheets opening from a shared spine, framing a
+       geometric negative-space "O" aperture in the center. -->
+  <path fill="#000000" fill-rule="evenodd" d="
+    M 44 54
+    Q 44 38 60 38
+    L 114 38
+    Q 128 38 128 54
+    L 128 202
+    Q 128 218 114 218
+    L 60 218
+    Q 44 218 44 202
+    Z
+    M 128 54
+    Q 128 38 142 38
+    L 196 38
+    Q 212 38 212 54
+    L 212 202
+    Q 212 218 196 218
+    L 142 218
+    Q 128 218 128 202
+    Z
+    M 128 84
+    A 44 44 0 1 0 128 172
+    A 44 44 0 1 0 128 84
+    Z
+  "/>
+</svg>
