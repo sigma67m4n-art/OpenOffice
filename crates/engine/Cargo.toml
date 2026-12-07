@@ -9,6 +9,8 @@ publish.workspace = true
 sniff.workspace = true
 guard.workspace = true
 extract.workspace = true
+fmt-sheet.workspace = true
+fmt-pdf.workspace = true
 log.workspace = true
 
 [lints.clippy]

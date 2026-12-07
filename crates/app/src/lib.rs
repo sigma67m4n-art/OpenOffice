@@ -1,6 +1,9 @@
 //! OpenOffice UI built with egui. Runs as an Android NativeActivity (`cdylib`)
 //! and as a desktop binary for fast iteration and CI snapshot tests.
 
+mod pdf_view;
+mod sheet_view;
+
 use eframe::egui::{self, CornerRadius, FontId, Margin, RichText, Sense, Stroke, Vec2};
 use engine::{BannerKind, DocumentView, InfoReason, OpenDocument};
 use extract::SectionLabel;
@@ -26,6 +29,8 @@ pub struct OpenOfficeApp {
     chrome_visible: bool,
     chrome_spring: Spring,
     sheet_spring: Spring,
+    sheet_view: sheet_view::SheetViewState,
+    pdf_view: pdf_view::PdfViewState,
     theme_initialized: bool,
 }
 
@@ -46,6 +51,8 @@ impl OpenOfficeApp {
             chrome_visible: true,
             chrome_spring: Spring::smooth(1.0),
             sheet_spring: Spring::smooth(0.0),
+            sheet_view: sheet_view::SheetViewState::default(),
+            pdf_view: pdf_view::PdfViewState::default(),
             theme_initialized: false,
         }
     }
@@ -82,6 +89,8 @@ impl OpenOfficeApp {
         self.chrome_visible = true;
         self.chrome_spring.set_target(1.0);
         self.sheet_spring.snap(0.0);
+        self.sheet_view.reset();
+        self.pdf_view.reset();
     }
 
     pub fn render(&mut self, ctx: &egui::Context) {
@@ -314,29 +323,6 @@ impl OpenOfficeApp {
                 });
         }
 
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(palette.desk))
-            .show(ctx, |ui| {
-                if let Some(doc) = self.active.as_ref() {
-                    match &doc.view {
-                        DocumentView::Text { sections, banner } => {
-                            show_text_document(ui, sections, *banner, palette);
-                        }
-                        DocumentView::Encrypted => {
-                            show_encrypted_screen(ui, doc, palette);
-                        }
-                        DocumentView::Info {
-                            reason,
-                            looks_like_text,
-                        } => {
-                            if show_info_screen(ui, doc, *reason, *looks_like_text, palette) {
-                                request_raw_text = true;
-                            }
-                        }
-                    }
-                }
-            });
-
         if self.sheet_spring.value > 0.02 {
             egui::TopBottomPanel::bottom("info_sheet")
                 .frame(
@@ -368,7 +354,58 @@ impl OpenOfficeApp {
                         palette,
                     );
                 });
+        } else if let Some(doc) = self.active.as_ref() {
+            match &doc.view {
+                DocumentView::Spreadsheet { workbook, .. } => {
+                    sheet_view::show_bottom_bar(ctx, workbook, &mut self.sheet_view, palette);
+                }
+                DocumentView::Pdf { doc: pdf_doc } => {
+                    pdf_view::show_bottom_bar(
+                        ctx,
+                        pdf_doc,
+                        &mut self.pdf_view,
+                        self.prefs.reduced_motion,
+                        palette,
+                    );
+                }
+                _ => {}
+            }
         }
+
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE.fill(palette.desk))
+            .show(ctx, |ui| {
+                if let Some(doc) = self.active.as_ref() {
+                    match &doc.view {
+                        DocumentView::Spreadsheet { workbook, banner } => {
+                            sheet_view::show_grid(
+                                ui,
+                                workbook,
+                                *banner,
+                                &mut self.sheet_view,
+                                palette,
+                            );
+                        }
+                        DocumentView::Pdf { doc: pdf_doc } => {
+                            pdf_view::show_page(ctx, ui, pdf_doc, &mut self.pdf_view, palette);
+                        }
+                        DocumentView::Text { sections, banner } => {
+                            show_text_document(ui, sections, *banner, palette);
+                        }
+                        DocumentView::Encrypted => {
+                            show_encrypted_screen(ui, doc, palette);
+                        }
+                        DocumentView::Info {
+                            reason,
+                            looks_like_text,
+                        } => {
+                            if show_info_screen(ui, doc, *reason, *looks_like_text, palette) {
+                                request_raw_text = true;
+                            }
+                        }
+                    }
+                }
+            });
 
         if go_back {
             self.active = None;
@@ -592,5 +629,6 @@ This is a sample text file.\n\
 Open any document from Files, Mail, or a messaging app and choose Open with OpenOffice. \
 Supported formats are detected from their contents, not only their file extension.\n\
 \n\
-Phase 0 includes format detection, crash and timeout isolation, and tolerant text extraction \
-for DOCX, XLSX, PPTX, ODT, ODS, ODP, RTF, CSV, TXT, DOC, XLS, and PPT.";
+Phases 0-2 include format detection, crash and timeout isolation, a virtualized spreadsheet \
+grid (XLSX, XLS, ODS, CSV), pure-Rust PDF rendering, and tolerant text extraction for \
+DOCX, PPTX, ODT, ODP, RTF, TXT, DOC, and PPT.";

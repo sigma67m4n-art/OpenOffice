@@ -4,8 +4,12 @@ A lightweight, read-only Office viewer for Android written in Rust. It uses `Nat
 
 ## Supported formats
 
-- Phase 0 (current): format detection by file signature, crash and timeout isolation, plain-text viewing for TXT and CSV, and tolerant text extraction for RTF, DOCX, XLSX, PPTX, ODT, ODS, ODP, DOC, XLS, and PPT. Encrypted files and PDFs show a file-info screen until their dedicated phases land.
-- Planned phases: spreadsheet grid (Phase 1), pure-Rust PDF via `hayro` (Phase 2), Word/ODT pagination (Phase 3), slides (Phase 4), legacy binary records and EMF/WMF (Phase 5), password-protected files (Phase 6).
+- Phases 0-2 (current):
+  - Format detection by file signature, crash and timeout isolation, and fallback ladder.
+  - Spreadsheets (`XLSX`, `XLS`, `ODS`, `CSV`): virtualized grid with column headers, right-aligned numbers, sheet tabs, and cell detail bar (`calamine` + CSV parser).
+  - PDF (`PDF`): pure-Rust CPU page rendering (`hayro`), zoom controls + pinch-to-zoom with spring smoothing, and page navigation.
+  - Plain-text viewing (`TXT`) and tolerant text extraction for `DOCX`, `PPTX`, `ODT`, `ODP`, `RTF`, `DOC`, and `PPT`. Encrypted files show a clear lock screen.
+- Planned phases: Word/ODT pagination (Phase 3), slides (Phase 4), legacy binary records and EMF/WMF (Phase 5), password-protected files (Phase 6).
 
 ## Building via GitHub Actions
 

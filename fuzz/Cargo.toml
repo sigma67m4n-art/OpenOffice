@@ -12,6 +12,8 @@ libfuzzer-sys = "0.4"
 sniff = { path = "../crates/sniff" }
 guard = { path = "../crates/guard" }
 extract = { path = "../crates/extract" }
+fmt-sheet = { path = "../crates/fmt-sheet" }
+fmt-pdf = { path = "../crates/fmt-pdf" }
 
 [[bin]]
 name = "fuzz_sniff"
@@ -21,4 +23,14 @@ doc = false
 [[bin]]
 name = "fuzz_extract"
 path = "fuzz_targets/fuzz_extract.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_sheet"
+path = "fuzz_targets/fuzz_sheet.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_pdf"
+path = "fuzz_targets/fuzz_pdf.rs"
 doc = false

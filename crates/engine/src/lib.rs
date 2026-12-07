@@ -6,6 +6,8 @@
 use std::sync::Arc;
 
 use extract::{ExtractError, Section, SectionLabel};
+use fmt_pdf::{PdfDoc, PdfError};
+use fmt_sheet::Workbook;
 use guard::{GuardError, Limits};
 use sniff::FileKind;
 
@@ -29,6 +31,13 @@ pub enum InfoReason {
 
 #[derive(Debug, Clone)]
 pub enum DocumentView {
+    Spreadsheet {
+        workbook: Workbook,
+        banner: Option<BannerKind>,
+    },
+    Pdf {
+        doc: PdfDoc,
+    },
     Text {
         sections: Vec<Section>,
         banner: Option<BannerKind>,
@@ -67,8 +76,13 @@ impl OpenDocument {
 
     pub fn outcome_tag(&self) -> &'static str {
         match &self.view {
-            DocumentView::Text { banner: None, .. } => "full",
-            DocumentView::Text {
+            DocumentView::Spreadsheet { banner: None, .. }
+            | DocumentView::Pdf { .. }
+            | DocumentView::Text { banner: None, .. } => "full",
+            DocumentView::Spreadsheet {
+                banner: Some(_), ..
+            }
+            | DocumentView::Text {
                 banner: Some(_), ..
             } => "fallback_text",
             DocumentView::Encrypted => "encrypted",
@@ -98,7 +112,7 @@ pub fn open(name: String, bytes: Vec<u8>, limits: Limits) -> OpenDocument {
     let name_for_worker = name.clone();
     let result = guard::run(limits.timeout, move || {
         let kind = sniff::detect(&raw_for_worker, Some(&name_for_worker));
-        let view = build_view(kind, &raw_for_worker, &limits);
+        let view = build_view(kind, raw_for_worker, &limits);
         (kind, view)
     });
 
@@ -149,7 +163,7 @@ pub fn open(name: String, bytes: Vec<u8>, limits: Limits) -> OpenDocument {
     }
 }
 
-fn build_view(kind: FileKind, bytes: &[u8], limits: &Limits) -> DocumentView {
+fn build_view(kind: FileKind, bytes: Arc<Vec<u8>>, limits: &Limits) -> DocumentView {
     if bytes.is_empty() {
         return DocumentView::Info {
             reason: InfoReason::Empty,
@@ -160,20 +174,42 @@ fn build_view(kind: FileKind, bytes: &[u8], limits: &Limits) -> DocumentView {
         return DocumentView::Encrypted;
     }
     if kind == FileKind::Pdf {
-        // Native PDF rendering lands in Phase 2 (hayro).
-        return DocumentView::Info {
-            reason: InfoReason::FormatNotReady,
-            looks_like_text: false,
+        return match PdfDoc::open(bytes) {
+            Ok(doc) => DocumentView::Pdf { doc },
+            Err(PdfError::Encrypted) => DocumentView::Encrypted,
+            Err(PdfError::Empty) => DocumentView::Info {
+                reason: InfoReason::Empty,
+                looks_like_text: false,
+            },
+            Err(PdfError::Invalid) => DocumentView::Info {
+                reason: InfoReason::Damaged,
+                looks_like_text: false,
+            },
         };
+    }
+    if matches!(
+        kind,
+        FileKind::Xlsx | FileKind::Xls | FileKind::Ods | FileKind::Csv
+    ) {
+        if let Ok(workbook) = fmt_sheet::parse(kind, &bytes, limits) {
+            let banner = if workbook.truncated {
+                Some(BannerKind::Truncated)
+            } else if workbook.partial {
+                Some(BannerKind::Partial)
+            } else {
+                None
+            };
+            return DocumentView::Spreadsheet { workbook, banner };
+        }
     }
     if kind == FileKind::Unknown {
         return DocumentView::Info {
             reason: InfoReason::Unrecognized,
-            looks_like_text: has_printable_text(bytes),
+            looks_like_text: has_printable_text(&bytes),
         };
     }
 
-    match extract::extract(kind, bytes, limits) {
+    match extract::extract(kind, &bytes, limits) {
         Ok(extracted) if !extracted.is_empty() => {
             let banner = if extracted.rough {
                 Some(BannerKind::Rough)
@@ -205,7 +241,7 @@ fn build_view(kind: FileKind, bytes: &[u8], limits: &Limits) -> DocumentView {
         },
         Err(ExtractError::Container(_)) => DocumentView::Info {
             reason: InfoReason::Damaged,
-            looks_like_text: has_printable_text(bytes),
+            looks_like_text: has_printable_text(&bytes),
         },
     }
 }
@@ -234,6 +270,37 @@ mod tests {
             Limits::default(),
         );
         assert_eq!(doc.kind, FileKind::Txt);
+        assert_eq!(doc.outcome_tag(), "full");
+    }
+
+    #[test]
+    fn opens_csv_as_spreadsheet_grid() {
+        let doc = open(
+            "budget.csv".into(),
+            b"Item,Qty\nPen,10\n".to_vec(),
+            Limits::default(),
+        );
+        assert_eq!(doc.kind, FileKind::Csv);
+        assert!(matches!(doc.view, DocumentView::Spreadsheet { .. }));
+        assert_eq!(doc.outcome_tag(), "full");
+    }
+
+    #[test]
+    fn opens_pdf_natively() {
+        let pdf = b"%PDF-1.4\n\
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] >> endobj\n\
+xref\n0 4\n\
+0000000000 65535 f \n\
+0000000009 00000 n \n\
+0000000058 00000 n \n\
+0000000115 00000 n \n\
+trailer << /Size 4 /Root 1 0 R >>\n\
+startxref\n184\n%%EOF\n";
+        let doc = open("page.pdf".into(), pdf.to_vec(), Limits::default());
+        assert_eq!(doc.kind, FileKind::Pdf);
+        assert!(matches!(doc.view, DocumentView::Pdf { .. }));
         assert_eq!(doc.outcome_tag(), "full");
     }
 

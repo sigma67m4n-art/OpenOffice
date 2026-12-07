@@ -17,6 +17,11 @@ pub const ACTION_BACK: &str = "Back";
 pub const ACTION_INFO: &str = "File info";
 pub const ACTION_SHOW_TEXT: &str = "Show as text";
 pub const ACTION_CLOSE: &str = "Close";
+pub const ACTION_PREV: &str = "Prev";
+pub const ACTION_NEXT: &str = "Next";
+
+pub const PDF_PAGE_ERROR: &str = "This page could not be rendered";
+pub const SHEET_EMPTY: &str = "This sheet is empty";
 
 pub const BANNER_PARTIAL: &str = "Part of this file could not be read. The rest is shown below";
 pub const BANNER_TRUNCATED: &str = "This file is very large. Showing the beginning";

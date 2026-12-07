@@ -13,6 +13,8 @@ publish = false
 sniff = { path = "crates/sniff" }
 guard = { path = "crates/guard" }
 extract = { path = "crates/extract" }
+fmt-sheet = { path = "crates/fmt-sheet" }
+fmt-pdf = { path = "crates/fmt-pdf" }
 engine = { path = "crates/engine" }
 ui-kit = { path = "crates/ui-kit" }
 strings = { path = "crates/strings" }
@@ -27,6 +29,8 @@ cfb = "0.10"
 quick-xml = "0.37"
 encoding_rs = "0.8"
 chardetng = "0.1"
+calamine = "0.40"
+hayro = { version = "0.9", default-features = false, features = ["embed-fonts"] }
 
 [profile.release]
 opt-level = "z"

@@ -1,0 +1,17 @@
+[package]
+name = "fmt-pdf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Pure-Rust PDF reader and CPU page rasterizer backed by hayro"
+
+[dependencies]
+hayro.workspace = true
+guard.workspace = true
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"

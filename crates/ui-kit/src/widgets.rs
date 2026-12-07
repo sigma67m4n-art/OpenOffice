@@ -60,6 +60,44 @@ pub fn button(ui: &mut Ui, label: &str, primary: bool, palette: Palette) -> Resp
     response
 }
 
+/// Compact 44 dp tall toolbar button (min width 44 dp) for dense bars like PDF nav.
+pub fn compact_button(ui: &mut Ui, label: &str, palette: Palette) -> Response {
+    let font = FontId::proportional(TypeScale::SECONDARY);
+    let text_galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font, palette.text_primary);
+    let desired = vec2(
+        (text_galley.size().x + Spacing::MD * 2.0).max(Spacing::TOUCH_ROW),
+        Spacing::TOUCH_ROW,
+    );
+    let (rect, response) = ui.allocate_exact_size(desired, Sense::click());
+    let pressed = response.is_pointer_button_down_on();
+    let draw_rect = if pressed {
+        rect.shrink(3.0)
+    } else {
+        rect.shrink2(vec2(0.0, 4.0))
+    };
+
+    let fill = if pressed {
+        palette.raised.gamma_multiply(0.92)
+    } else {
+        palette.raised
+    };
+    ui.painter().rect(
+        draw_rect,
+        CornerRadius::same(Radius::CONTROL as u8),
+        fill,
+        Stroke::new(1.0_f32, palette.hairline),
+        egui::StrokeKind::Inside,
+    );
+    ui.painter().galley(
+        draw_rect.center() - text_galley.size() * 0.5,
+        text_galley,
+        Color32::TRANSPARENT,
+    );
+    response
+}
+
 /// 44x44 touch icon button with immediate press feedback.
 pub fn icon_button(
     ui: &mut Ui,

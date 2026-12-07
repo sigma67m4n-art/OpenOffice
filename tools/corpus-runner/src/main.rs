@@ -50,8 +50,13 @@ fn main() -> ExitCode {
         let doc = engine::open(name, bytes, limits);
         let entry = by_format.entry(doc.kind.label()).or_default();
         match &doc.view {
-            DocumentView::Text { banner: None, .. } => entry.full += 1,
-            DocumentView::Text {
+            DocumentView::Spreadsheet { banner: None, .. }
+            | DocumentView::Pdf { .. }
+            | DocumentView::Text { banner: None, .. } => entry.full += 1,
+            DocumentView::Spreadsheet {
+                banner: Some(_), ..
+            }
+            | DocumentView::Text {
                 banner: Some(_), ..
             } => entry.fallback_text += 1,
             DocumentView::Encrypted => entry.encrypted += 1,

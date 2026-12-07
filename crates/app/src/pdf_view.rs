@@ -1,0 +1,216 @@
+//! Pure-Rust PDF viewer with on-demand page rasterization, small LRU texture
+//! cache, pinch/button zoom with spring smoothing, and page navigation.
+
+use eframe::egui::{
+    self, vec2, ColorImage, CornerRadius, FontId, Margin, RichText, Stroke, TextureHandle,
+    TextureOptions,
+};
+use fmt_pdf::PdfDoc;
+use ui_kit::{widgets, Palette, Radius, Spacing, Spring, TypeScale};
+
+const MAX_CACHED_PAGES: usize = 4;
+
+struct CachedPage {
+    page_index: usize,
+    zoom_bucket: u16,
+    texture: TextureHandle,
+}
+
+pub struct PdfViewState {
+    pub page: usize,
+    pub zoom: Spring,
+    cache: Vec<CachedPage>,
+}
+
+impl Default for PdfViewState {
+    fn default() -> Self {
+        PdfViewState {
+            page: 0,
+            zoom: Spring::smooth(1.0),
+            cache: Vec::new(),
+        }
+    }
+}
+
+impl PdfViewState {
+    pub fn reset(&mut self) {
+        self.page = 0;
+        self.zoom.snap(1.0);
+        self.cache.clear();
+    }
+
+    fn get_or_render(
+        &mut self,
+        ctx: &egui::Context,
+        doc: &PdfDoc,
+        page_index: usize,
+        render_scale: f32,
+    ) -> Option<TextureHandle> {
+        // Bucket zoom in 10% steps so smooth spring frames reuse textures cleanly.
+        let zoom_bucket = (render_scale * 10.0).round().clamp(3.0, 40.0) as u16;
+        if let Some(pos) = self
+            .cache
+            .iter()
+            .position(|c| c.page_index == page_index && c.zoom_bucket == zoom_bucket)
+        {
+            return self.cache.get(pos).map(|c| c.texture.clone());
+        }
+
+        let bucket_scale = f32::from(zoom_bucket) / 10.0;
+        let rendered = doc.render_page(page_index, bucket_scale)?;
+        let image = ColorImage::from_rgba_premultiplied(
+            [rendered.width, rendered.height],
+            &rendered.premul_rgba,
+        );
+        let texture = ctx.load_texture(
+            format!("pdf_p{page_index}_z{zoom_bucket}"),
+            image,
+            TextureOptions::LINEAR,
+        );
+        if self.cache.len() >= MAX_CACHED_PAGES {
+            self.cache.remove(0);
+        }
+        self.cache.push(CachedPage {
+            page_index,
+            zoom_bucket,
+            texture: texture.clone(),
+        });
+        Some(texture)
+    }
+}
+
+pub fn show_bottom_bar(
+    ctx: &egui::Context,
+    doc: &PdfDoc,
+    state: &mut PdfViewState,
+    reduced_motion: bool,
+    palette: Palette,
+) {
+    let page_count = doc.page_count();
+    if page_count == 0 {
+        return;
+    }
+    if state.page >= page_count {
+        state.page = page_count - 1;
+    }
+
+    // Pinch-to-zoom gesture on touchscreens / trackpads.
+    let zoom_delta = ctx.input(|i| i.zoom_delta());
+    if (zoom_delta - 1.0).abs() > 0.001 {
+        let next = (state.zoom.target * zoom_delta).clamp(0.5, 3.0);
+        state.zoom.set_target(next);
+    }
+
+    let dt = ctx.input(|i| i.unstable_dt).max(1.0 / 120.0);
+    if state.zoom.step(dt, reduced_motion) {
+        ctx.request_repaint();
+    }
+
+    egui::TopBottomPanel::bottom("pdf_nav_bar")
+        .exact_height(Spacing::TOP_BAR)
+        .frame(
+            egui::Frame::NONE
+                .fill(palette.surface_floating)
+                .stroke(Stroke::new(1.0_f32, palette.hairline))
+                .inner_margin(Margin::symmetric(Spacing::MD as i8, 0)),
+        )
+        .show(ctx, |ui| {
+            ui.horizontal_centered(|ui| {
+                if widgets::compact_button(ui, strings::ACTION_PREV, palette).clicked()
+                    && state.page > 0
+                {
+                    state.page -= 1;
+                }
+
+                ui.add_space(Spacing::SM);
+                ui.label(
+                    RichText::new(format!("{} / {}", state.page + 1, page_count))
+                        .font(FontId::monospace(TypeScale::SECONDARY))
+                        .color(palette.text_primary),
+                );
+                ui.add_space(Spacing::SM);
+
+                if widgets::compact_button(ui, strings::ACTION_NEXT, palette).clicked()
+                    && state.page + 1 < page_count
+                {
+                    state.page += 1;
+                }
+
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if widgets::compact_button(ui, "+", palette).clicked() {
+                        state
+                            .zoom
+                            .set_target((state.zoom.target + 0.25).clamp(0.5, 3.0));
+                    }
+                    ui.label(
+                        RichText::new(format!("{}%", (state.zoom.value * 100.0).round() as i32))
+                            .font(FontId::monospace(TypeScale::META))
+                            .color(palette.text_secondary),
+                    );
+                    if widgets::compact_button(ui, "-", palette).clicked() {
+                        state
+                            .zoom
+                            .set_target((state.zoom.target - 0.25).clamp(0.5, 3.0));
+                    }
+                });
+            });
+        });
+}
+
+pub fn show_page(
+    ctx: &egui::Context,
+    ui: &mut egui::Ui,
+    doc: &PdfDoc,
+    state: &mut PdfViewState,
+    palette: Palette,
+) {
+    if doc.page_count() == 0 {
+        return;
+    }
+
+    let avail_w = (ui.available_width() - Spacing::LG * 2.0).max(160.0);
+    let [pt_w, pt_h] = doc.page_size(state.page).unwrap_or([595.0, 842.0]);
+    let fit_scale = (avail_w / pt_w).clamp(0.25, 2.5);
+    let display_scale = fit_scale * state.zoom.value;
+    let display_size = vec2(pt_w * display_scale, pt_h * display_scale);
+
+    let ppp = ctx.pixels_per_point().clamp(1.0, 3.0);
+    let raster_scale = (display_scale * ppp).clamp(0.5, 3.5);
+    let texture = state.get_or_render(ctx, doc, state.page, raster_scale);
+
+    egui::ScrollArea::both()
+        .id_salt(("pdf_page_scroll", state.page))
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let side = ((ui.available_width() - display_size.x) * 0.5).max(Spacing::MD);
+            egui::Frame::NONE
+                .inner_margin(Margin {
+                    left: side as i8,
+                    right: side as i8,
+                    top: Spacing::LG as i8,
+                    bottom: Spacing::XXL as i8,
+                })
+                .show(ui, |ui| {
+                    egui::Frame::NONE
+                        .fill(palette.page_paper)
+                        .stroke(Stroke::new(1.0_f32, palette.hairline))
+                        .corner_radius(CornerRadius::same(Radius::TAG as u8))
+                        .shadow(palette.paper_shadow())
+                        .show(ui, |ui| {
+                            if let Some(tex) = texture {
+                                ui.image((tex.id(), display_size));
+                            } else {
+                                ui.allocate_ui(vec2(avail_w.min(360.0), 140.0), |ui| {
+                                    ui.centered_and_justified(|ui| {
+                                        ui.label(
+                                            RichText::new(strings::PDF_PAGE_ERROR)
+                                                .size(TypeScale::SECONDARY)
+                                                .color(palette.text_secondary),
+                                        );
+                                    });
+                                });
+                            }
+                        });
+                });
+        });
+}
