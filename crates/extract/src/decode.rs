@@ -7,11 +7,11 @@ pub fn decode_text(bytes: &[u8]) -> String {
         let body = bytes.get(bom_len..).unwrap_or_default();
         return enc.decode_without_bom_handling(body).0.into_owned();
     }
-    if let Ok(s) = std::str::from_utf8(bytes) {
-        return s.to_owned();
-    }
     if let Some(enc) = bomless_utf16(bytes) {
         return enc.decode_without_bom_handling(bytes).0.into_owned();
+    }
+    if let Ok(s) = std::str::from_utf8(bytes) {
+        return s.to_owned();
     }
     let mut detector = chardetng::EncodingDetector::new();
     detector.feed(bytes, true);
