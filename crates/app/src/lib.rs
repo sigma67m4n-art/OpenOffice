@@ -116,7 +116,7 @@ impl OpenOfficeApp {
             .frame(
                 egui::Frame::NONE
                     .fill(palette.surface)
-                    .stroke(Stroke::new(1.0, palette.hairline))
+                    .stroke(Stroke::new(1.0_f32, palette.hairline))
                     .inner_margin(Margin::symmetric(Spacing::LG as i8, 0)),
             )
             .show(ctx, |ui| {
@@ -209,7 +209,7 @@ impl OpenOfficeApp {
                             rect,
                             CornerRadius::same(Radius::CONTROL as u8),
                             fill,
-                            Stroke::new(1.0, palette.hairline),
+                            Stroke::new(1.0_f32, palette.hairline),
                             egui::StrokeKind::Inside,
                         );
 
@@ -278,7 +278,7 @@ impl OpenOfficeApp {
                 .frame(
                     egui::Frame::NONE
                         .fill(palette.surface_floating.gamma_multiply(alpha))
-                        .stroke(Stroke::new(1.0, palette.hairline.gamma_multiply(alpha)))
+                        .stroke(Stroke::new(1.0_f32, palette.hairline.gamma_multiply(alpha)))
                         .inner_margin(Margin::symmetric(Spacing::SM as i8, 0)),
                 )
                 .show(ctx, |ui| {
@@ -342,7 +342,7 @@ impl OpenOfficeApp {
                 .frame(
                     egui::Frame::NONE
                         .fill(palette.surface)
-                        .stroke(Stroke::new(1.0, palette.hairline))
+                        .stroke(Stroke::new(1.0_f32, palette.hairline))
                         .inner_margin(Margin::same(Spacing::LG as i8)),
                 )
                 .show(ctx, |ui| {
@@ -423,7 +423,7 @@ fn show_text_document(
                     }
                     egui::Frame::NONE
                         .fill(palette.page_paper)
-                        .stroke(Stroke::new(1.0, palette.hairline))
+                        .stroke(Stroke::new(1.0_f32, palette.hairline))
                         .corner_radius(CornerRadius::same(Radius::CONTROL as u8))
                         .shadow(palette.paper_shadow())
                         .inner_margin(Margin::same(Spacing::XL as i8))
@@ -516,7 +516,7 @@ fn show_card_screen(
         .show(ui, |ui| {
             egui::Frame::NONE
                 .fill(palette.surface)
-                .stroke(Stroke::new(1.0, palette.hairline))
+                .stroke(Stroke::new(1.0_f32, palette.hairline))
                 .corner_radius(CornerRadius::same(Radius::CARD as u8))
                 .shadow(palette.paper_shadow())
                 .inner_margin(Margin::same(Spacing::XL as i8))

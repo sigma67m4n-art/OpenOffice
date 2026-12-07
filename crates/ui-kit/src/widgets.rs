@@ -42,7 +42,7 @@ pub fn button(ui: &mut Ui, label: &str, primary: bool, palette: Palette) -> Resp
         } else {
             palette.raised
         };
-        (base, Stroke::new(1.0, palette.hairline))
+        (base, Stroke::new(1.0_f32, palette.hairline))
     };
 
     ui.painter().rect(
@@ -89,7 +89,7 @@ pub fn icon_button(
 pub fn notice_banner(ui: &mut Ui, text: &str, palette: Palette) {
     egui::Frame::NONE
         .fill(palette.warning_bg)
-        .stroke(Stroke::new(1.0, palette.hairline))
+        .stroke(Stroke::new(1.0_f32, palette.hairline))
         .corner_radius(CornerRadius::same(Radius::CONTROL as u8))
         .inner_margin(egui::Margin::symmetric(
             Spacing::MD as i8,
@@ -127,6 +127,6 @@ pub fn meta_row(ui: &mut Ui, label: &str, value: &str, palette: Palette) {
     );
     ui.painter().line_segment(
         [rect.left_bottom(), rect.right_bottom()],
-        Stroke::new(1.0, palette.hairline),
+        Stroke::new(1.0_f32, palette.hairline),
     );
 }

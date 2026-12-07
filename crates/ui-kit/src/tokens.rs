@@ -145,41 +145,43 @@ pub fn apply_theme(ctx: &egui::Context, dark: bool, font_scale: f32) -> Palette 
     visuals.extreme_bg_color = palette.desk;
     visuals.faint_bg_color = palette.raised;
     visuals.window_corner_radius = CornerRadius::same(Radius::CARD as u8);
-    visuals.window_stroke = Stroke::new(1.0, palette.hairline);
+    visuals.window_stroke = Stroke::new(1.0_f32, palette.hairline);
     visuals.window_shadow = palette.paper_shadow();
     visuals.popup_shadow = palette.paper_shadow();
     visuals.selection.bg_fill = palette.accent.gamma_multiply(0.22);
-    visuals.selection.stroke = Stroke::new(1.0, palette.accent);
+    visuals.selection.stroke = Stroke::new(1.0_f32, palette.accent);
 
     let r = CornerRadius::same(Radius::CONTROL as u8);
     visuals.widgets.noninteractive.bg_fill = palette.surface;
     visuals.widgets.noninteractive.weak_bg_fill = palette.surface;
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, palette.hairline);
-    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, palette.text_primary);
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, palette.hairline);
+    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, palette.text_primary);
     visuals.widgets.noninteractive.corner_radius = r;
 
     visuals.widgets.inactive.bg_fill = palette.raised;
     visuals.widgets.inactive.weak_bg_fill = palette.raised;
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, palette.hairline);
-    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, palette.text_primary);
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, palette.hairline);
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, palette.text_primary);
     visuals.widgets.inactive.corner_radius = r;
 
     visuals.widgets.hovered.bg_fill = palette.raised;
     visuals.widgets.hovered.weak_bg_fill = palette.raised;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, palette.hairline);
-    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, palette.text_primary);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, palette.hairline);
+    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, palette.text_primary);
     visuals.widgets.hovered.corner_radius = r;
     visuals.widgets.hovered.expansion = 0.0;
 
     visuals.widgets.active.bg_fill = palette.raised;
     visuals.widgets.active.weak_bg_fill = palette.raised;
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0, palette.accent);
-    visuals.widgets.active.fg_stroke = Stroke::new(1.0, palette.text_primary);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, palette.accent);
+    visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, palette.text_primary);
     visuals.widgets.active.corner_radius = r;
     visuals.widgets.active.expansion = 0.0;
 
-    let mut style = Style::default();
-    style.visuals = visuals;
+    let mut style = Style {
+        visuals,
+        ..Style::default()
+    };
     style.spacing.item_spacing = egui::vec2(Spacing::SM, Spacing::SM);
     style.spacing.button_padding = egui::vec2(Spacing::LG, Spacing::MD);
     style.spacing.interact_size = egui::vec2(Spacing::TOUCH_ROW, Spacing::TOUCH_ROW);

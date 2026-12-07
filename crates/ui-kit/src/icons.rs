@@ -23,7 +23,7 @@ pub fn paint_folded_page(
     painter.add(Shape::convex_polygon(
         body,
         paper,
-        Stroke::new(1.25, outline),
+        Stroke::new(1.25_f32, outline),
     ));
 
     let corner = vec![
@@ -34,7 +34,7 @@ pub fn paint_folded_page(
     painter.add(Shape::convex_polygon(corner, accent, Stroke::NONE));
 
     // Two quiet text bars inside the page so it reads immediately as a document.
-    let bar_stroke = Stroke::new(1.25, outline);
+    let bar_stroke = Stroke::new(1.25_f32, outline);
     let left = rect.left() + rect.width() * 0.22;
     let y1 = rect.top() + rect.height() * 0.56;
     let y2 = rect.top() + rect.height() * 0.72;
@@ -61,7 +61,7 @@ pub fn paint_empty_desk(
         back,
         CornerRadius::same(6),
         paper,
-        Stroke::new(1.0, hairline),
+        Stroke::new(1.0_f32, hairline),
         egui::StrokeKind::Inside,
     );
 
@@ -70,7 +70,7 @@ pub fn paint_empty_desk(
 }
 
 pub fn paint_back_arrow(painter: &Painter, center: Pos2, color: Color32) {
-    let stroke = Stroke::new(1.5, color);
+    let stroke = Stroke::new(1.5_f32, color);
     let r = 6.0;
     painter.line_segment(
         [pos2(center.x + r, center.y), pos2(center.x - r, center.y)],
@@ -93,7 +93,7 @@ pub fn paint_back_arrow(painter: &Painter, center: Pos2, color: Color32) {
 }
 
 pub fn paint_info_icon(painter: &Painter, center: Pos2, color: Color32) {
-    let stroke = Stroke::new(1.5, color);
+    let stroke = Stroke::new(1.5_f32, color);
     painter.circle_stroke(center, 7.5, stroke);
     painter.circle_filled(pos2(center.x, center.y - 3.2), 1.0, color);
     painter.line_segment(
@@ -106,7 +106,7 @@ pub fn paint_info_icon(painter: &Painter, center: Pos2, color: Color32) {
 }
 
 pub fn paint_lock_icon(painter: &Painter, center: Pos2, color: Color32) {
-    let stroke = Stroke::new(1.5, color);
+    let stroke = Stroke::new(1.5_f32, color);
     let body = Rect::from_center_size(pos2(center.x, center.y + 3.5), vec2(14.0, 10.0));
     painter.rect_stroke(
         body,
@@ -121,7 +121,7 @@ pub fn paint_lock_icon(painter: &Painter, center: Pos2, color: Color32) {
 }
 
 pub fn paint_theme_icon(painter: &Painter, center: Pos2, dark: bool, color: Color32) {
-    let stroke = Stroke::new(1.5, color);
+    let stroke = Stroke::new(1.5_f32, color);
     if dark {
         // Sun: switch to light mode.
         painter.circle_stroke(center, 3.5, stroke);
