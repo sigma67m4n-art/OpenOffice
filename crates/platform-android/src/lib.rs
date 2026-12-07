@@ -34,158 +34,181 @@ impl Default for SystemPrefs {
 
 #[cfg(target_os = "android")]
 mod imp {
+    use std::ffi::c_void;
+    use std::sync::atomic::{AtomicPtr, Ordering};
+
     use jni::objects::{JByteArray, JObject, JString, JValue};
     use jni::JavaVM;
 
     use super::{IncomingFile, SystemPrefs};
 
+    static JAVA_VM: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
+    static ACTIVITY: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
+
+    /// Stores the `JavaVM*` and global `Activity` reference provided by `AndroidApp`.
+    pub fn init(vm: *mut c_void, activity: *mut c_void) {
+        JAVA_VM.store(vm, Ordering::Release);
+        ACTIVITY.store(activity, Ordering::Release);
+    }
+
     pub fn open_file_picker() {
-        if let Err(e) = open_file_picker_inner() {
-            log::warn!("failed to launch Android file picker: {e}");
-        }
+        with_env("open_file_picker", |env, activity| {
+            env.call_method(activity, "openFilePicker", "()V", &[])?;
+            Ok(())
+        });
     }
 
     pub fn poll_incoming_file() -> Option<IncomingFile> {
-        match poll_incoming_file_inner() {
-            Ok(file) => file,
-            Err(e) => {
-                log::warn!("failed to poll incoming file: {e}");
-                None
+        with_env("poll_incoming_file", |env, activity| {
+            let has_file = env.get_field(activity, "hasPendingFile", "Z")?.z()?;
+            if !has_file {
+                return Ok(None);
             }
-        }
+
+            let name_obj = env
+                .call_method(activity, "takePendingName", "()Ljava/lang/String;", &[])?
+                .l()?;
+            let name = if name_obj.is_null() {
+                "Document".to_owned()
+            } else {
+                let jstr = JString::from(name_obj);
+                let s = env.get_string(&jstr)?.to_string_lossy().into_owned();
+                s
+            };
+
+            let bytes_obj = env
+                .call_method(activity, "takePendingBytes", "()[B", &[])?
+                .l()?;
+            if bytes_obj.is_null() {
+                return Ok(None);
+            }
+            let jarr = JByteArray::from(bytes_obj);
+            let bytes = env.convert_byte_array(jarr)?;
+            Ok(Some(IncomingFile { name, bytes }))
+        })
+        .flatten()
     }
 
     pub fn read_system_prefs() -> SystemPrefs {
-        match read_system_prefs_inner() {
-            Ok(prefs) => prefs,
+        with_env("read_system_prefs", |env, activity| {
+            let resources = env
+                .call_method(
+                    activity,
+                    "getResources",
+                    "()Landroid/content/res/Resources;",
+                    &[],
+                )?
+                .l()?;
+            let config = env
+                .call_method(
+                    &resources,
+                    "getConfiguration",
+                    "()Landroid/content/res/Configuration;",
+                    &[],
+                )?
+                .l()?;
+
+            let ui_mode = env.get_field(&config, "uiMode", "I")?.i()?;
+            let dark_mode = (ui_mode & 0x30) == 0x20;
+            let font_scale = env.get_field(&config, "fontScale", "F")?.f()?;
+
+            let resolver = env
+                .call_method(
+                    activity,
+                    "getContentResolver",
+                    "()Landroid/content/ContentResolver;",
+                    &[],
+                )?
+                .l()?;
+            let settings = env.find_class("android/provider/Settings$Global")?;
+            let key = env.new_string("animator_duration_scale")?;
+            let anim_scale = env
+                .call_static_method(
+                    settings,
+                    "getFloat",
+                    "(Landroid/content/ContentResolver;Ljava/lang/String;F)F",
+                    &[
+                        JValue::Object(&resolver),
+                        JValue::Object(&key),
+                        JValue::Float(1.0),
+                    ],
+                )?
+                .f()?;
+
+            let metrics = env
+                .call_method(
+                    &resources,
+                    "getDisplayMetrics",
+                    "()Landroid/util/DisplayMetrics;",
+                    &[],
+                )?
+                .l()?;
+            let density = env
+                .get_field(&metrics, "density", "F")?
+                .f()?
+                .clamp(1.0, 5.0);
+
+            let top_inset = system_dimen_dp(env, &resources, "status_bar_height", density)
+                .unwrap_or(36.0)
+                .clamp(24.0, 64.0);
+            let bottom_inset = system_dimen_dp(env, &resources, "navigation_bar_height", density)
+                .unwrap_or(24.0)
+                .clamp(16.0, 56.0);
+
+            Ok(SystemPrefs {
+                dark_mode,
+                reduced_motion: anim_scale <= 0.0,
+                font_scale,
+                top_inset,
+                bottom_inset,
+            })
+        })
+        .unwrap_or(SystemPrefs {
+            top_inset: 36.0,
+            bottom_inset: 24.0,
+            ..SystemPrefs::default()
+        })
+    }
+
+    fn with_env<T>(
+        op: &str,
+        f: impl FnOnce(&mut jni::JNIEnv<'_>, &JObject<'_>) -> jni::errors::Result<T>,
+    ) -> Option<T> {
+        let vm_ptr = JAVA_VM.load(Ordering::Acquire);
+        let act_ptr = ACTIVITY.load(Ordering::Acquire);
+        if vm_ptr.is_null() || act_ptr.is_null() {
+            return None;
+        }
+        // SAFETY: initialized once from AndroidApp in android_main.
+        let vm = match unsafe { JavaVM::from_raw(vm_ptr.cast()) } {
+            Ok(vm) => vm,
             Err(e) => {
-                log::warn!("failed to read Android system preferences: {e}");
-                SystemPrefs::default()
+                log::warn!("{op}: JavaVM::from_raw failed: {e}");
+                return None;
+            }
+        };
+        let mut env = match vm.attach_current_thread() {
+            Ok(env) => env,
+            Err(e) => {
+                log::warn!("{op}: attach_current_thread failed: {e}");
+                return None;
+            }
+        };
+        // SAFETY: act_ptr is Android's global jobject for the NativeActivity.
+        let activity = unsafe { JObject::from_raw(act_ptr.cast()) };
+        let res = f(&mut env, &activity);
+        // Never leave a pending Java exception on the thread; ART CheckJNI aborts on it.
+        if env.exception_check().unwrap_or(false) {
+            let _ = env.exception_describe();
+            let _ = env.exception_clear();
+        }
+        match res {
+            Ok(v) => Some(v),
+            Err(e) => {
+                log::warn!("{op} failed: {e}");
+                None
             }
         }
-    }
-
-    fn attach() -> jni::errors::Result<(JavaVM, JObject<'static>)> {
-        let ctx = ndk_context::android_context();
-        // SAFETY: ndk_context is initialized by android-activity before android_main runs.
-        let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) }?;
-        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
-        Ok((vm, activity))
-    }
-
-    fn open_file_picker_inner() -> jni::errors::Result<()> {
-        let (vm, activity) = attach()?;
-        let mut env = vm.attach_current_thread()?;
-        env.call_method(&activity, "openFilePicker", "()V", &[])?;
-        Ok(())
-    }
-
-    fn poll_incoming_file_inner() -> jni::errors::Result<Option<IncomingFile>> {
-        let (vm, activity) = attach()?;
-        let mut env = vm.attach_current_thread()?;
-
-        let has_file = env.get_field(&activity, "hasPendingFile", "Z")?.z()?;
-        if !has_file {
-            return Ok(None);
-        }
-
-        let name_obj = env
-            .call_method(&activity, "takePendingName", "()Ljava/lang/String;", &[])?
-            .l()?;
-        let name = if name_obj.is_null() {
-            "Document".to_owned()
-        } else {
-            let jstr = JString::from(name_obj);
-            let s = env.get_string(&jstr)?.to_string_lossy().into_owned();
-            s
-        };
-
-        let bytes_obj = env
-            .call_method(&activity, "takePendingBytes", "()[B", &[])?
-            .l()?;
-        if bytes_obj.is_null() {
-            return Ok(None);
-        }
-        let jarr = JByteArray::from(bytes_obj);
-        let bytes = env.convert_byte_array(jarr)?;
-        Ok(Some(IncomingFile { name, bytes }))
-    }
-
-    fn read_system_prefs_inner() -> jni::errors::Result<SystemPrefs> {
-        let (vm, activity) = attach()?;
-        let mut env = vm.attach_current_thread()?;
-
-        let resources = env
-            .call_method(
-                &activity,
-                "getResources",
-                "()Landroid/content/res/Resources;",
-                &[],
-            )?
-            .l()?;
-        let config = env
-            .call_method(
-                &resources,
-                "getConfiguration",
-                "()Landroid/content/res/Configuration;",
-                &[],
-            )?
-            .l()?;
-
-        let ui_mode = env.get_field(&config, "uiMode", "I")?.i()?;
-        let dark_mode = (ui_mode & 0x30) == 0x20;
-        let font_scale = env.get_field(&config, "fontScale", "F")?.f()?;
-
-        let resolver = env
-            .call_method(
-                &activity,
-                "getContentResolver",
-                "()Landroid/content/ContentResolver;",
-                &[],
-            )?
-            .l()?;
-        let settings = env.find_class("android/provider/Settings$Global")?;
-        let key = env.new_string("animator_duration_scale")?;
-        let anim_scale = env
-            .call_static_method(
-                settings,
-                "getFloat",
-                "(Landroid/content/ContentResolver;Ljava/lang/String;F)F",
-                &[
-                    JValue::Object(&resolver),
-                    JValue::Object(&key),
-                    JValue::Float(1.0),
-                ],
-            )?
-            .f()?;
-
-        let metrics = env
-            .call_method(
-                &resources,
-                "getDisplayMetrics",
-                "()Landroid/util/DisplayMetrics;",
-                &[],
-            )?
-            .l()?;
-        let density = env
-            .get_field(&metrics, "density", "F")?
-            .f()?
-            .clamp(1.0, 5.0);
-
-        let top_inset = system_dimen_dp(&mut env, &resources, "status_bar_height", density)
-            .unwrap_or(36.0)
-            .clamp(24.0, 64.0);
-        let bottom_inset = system_dimen_dp(&mut env, &resources, "navigation_bar_height", density)
-            .unwrap_or(24.0)
-            .clamp(16.0, 56.0);
-
-        Ok(SystemPrefs {
-            dark_mode,
-            reduced_motion: anim_scale <= 0.0,
-            font_scale,
-            top_inset,
-            bottom_inset,
-        })
     }
 
     fn system_dimen_dp(
@@ -246,4 +269,6 @@ mod imp {
     }
 }
 
+#[cfg(target_os = "android")]
+pub use imp::init;
 pub use imp::{open_file_picker, poll_incoming_file, read_system_prefs};

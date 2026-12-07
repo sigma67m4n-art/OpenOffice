@@ -725,22 +725,26 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
     android_logger::init_once(
         android_logger::Config::default().with_max_level(log::LevelFilter::Info),
     );
-    let options = eframe::NativeOptions {
-        android_app: Some(app),
-        ..Default::default()
-    };
-    if let Err(err) = eframe::run_native(
-        strings::APP_NAME,
-        options,
-        Box::new(|cc| {
-            ui_kit::install_system_fonts(&cc.egui_ctx);
-            let mut app = OpenOfficeApp::from_android();
-            app.fonts_installed = true;
-            Ok(Box::new(app))
-        }),
-    ) {
-        log::error!("eframe exited with error: {err}");
-    }
+    platform_android::init(app.vm_as_ptr(), app.activity_as_ptr());
+
+    let _ = guard::catch(move || {
+        let options = eframe::NativeOptions {
+            android_app: Some(app),
+            ..Default::default()
+        };
+        if let Err(err) = eframe::run_native(
+            strings::APP_NAME,
+            options,
+            Box::new(|cc| {
+                ui_kit::install_system_fonts(&cc.egui_ctx);
+                let mut app = OpenOfficeApp::from_android();
+                app.fonts_installed = true;
+                Ok(Box::new(app))
+            }),
+        ) {
+            log::error!("eframe exited with error: {err}");
+        }
+    });
 }
 
 const SAMPLE_WELCOME: &str = "\

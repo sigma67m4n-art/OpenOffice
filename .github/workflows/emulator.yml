@@ -56,7 +56,7 @@ jobs:
             adb shell am start -n "${{ steps.pkg.outputs.id }}/io.github.openoffice.MainActivity"
             sleep 4
             adb exec-out screencap -p > screenshots/home.png
-            if adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal"; then adb logcat -d | tail -n 120; exit 1; fi
+            if adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal|panicked at"; then adb logcat -d -s RustStdoutStderr:* openoffice_app:* platform_android:* AndroidRuntime:* libc:* DEBUG:* | tail -n 120; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
