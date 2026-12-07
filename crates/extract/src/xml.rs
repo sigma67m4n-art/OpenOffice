@@ -178,8 +178,8 @@ fn walk_ooxml_text(xml: &[u8], sink: &mut Sink) -> bool {
         buf.clear();
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
-                let name = local_name(e.name().as_ref());
-                if name == b"t" {
+                let qname = e.name();
+                if local_name(qname.as_ref()) == b"t" {
                     in_text = true;
                 }
             }

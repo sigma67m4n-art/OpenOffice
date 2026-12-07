@@ -29,7 +29,7 @@ pub fn scan(kind: FileKind, bytes: &[u8], limits: &Limits) -> Result<Extracted, 
         _ => return Err(ExtractError::Unsupported),
     };
 
-    let mut stream = cfb
+    let stream = cfb
         .open_stream(stream_name)
         .map_err(|e| ExtractError::Container(e.to_string()))?;
 

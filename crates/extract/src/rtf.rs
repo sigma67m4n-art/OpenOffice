@@ -103,7 +103,8 @@ pub fn to_text(bytes: &[u8], max_chars: usize) -> Sink {
                         if let (Some(&h1), Some(&h2)) = (bytes.get(i), bytes.get(i + 1)) {
                             if let (Some(n1), Some(n2)) = (hex_val(h1), hex_val(h2)) {
                                 let byte = (n1 << 4) | n2;
-                                let (decoded, _, _) = encoding_rs::WINDOWS_1252.decode(&[byte]);
+                                let buf = [byte];
+                                let (decoded, _, _) = encoding_rs::WINDOWS_1252.decode(&buf);
                                 for c in decoded.chars() {
                                     emit_char(&mut sink, &stack, &mut skip_chars, c);
                                 }
