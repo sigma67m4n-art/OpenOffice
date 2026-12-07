@@ -5,8 +5,6 @@
 //!
 //! Compiles as a harmless stub on desktop targets.
 
-use std::path::PathBuf;
-
 #[derive(Debug, Clone)]
 pub struct IncomingFile {
     pub name: String,

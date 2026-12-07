@@ -326,24 +326,37 @@ impl OpenOfficeApp {
                                 );
 
                                 let text_x = rect.left() + 58.0;
-                                let text_clip = Rect::from_min_max(
-                                    pos2(text_x, rect.top()),
-                                    pos2((rect.right() - 36.0).max(text_x + 20.0), rect.bottom()),
+                                let max_text_w = (rect.right() - 40.0 - text_x).max(40.0);
+                                let mut name_job = egui::text::LayoutJob::single_section(
+                                    entry.name.clone(),
+                                    egui::TextFormat::simple(
+                                        TypeScale::body_medium(),
+                                        palette.text_primary,
+                                    ),
                                 );
-                                let clipped = ui.painter().with_clip_rect(text_clip);
-                                clipped.text(
-                                    pos2(text_x, rect.center().y - 10.0),
-                                    egui::Align2::LEFT_CENTER,
-                                    &entry.name,
-                                    TypeScale::body_medium(),
-                                    palette.text_primary,
+                                name_job.wrap.max_width = max_text_w;
+                                name_job.wrap.max_rows = 1;
+                                name_job.wrap.break_anywhere = true;
+                                let name_galley = ui.painter().layout_job(name_job);
+                                ui.painter().galley(
+                                    pos2(
+                                        text_x,
+                                        rect.center().y - 10.0 - name_galley.size().y * 0.5,
+                                    ),
+                                    name_galley,
+                                    egui::Color32::TRANSPARENT,
                                 );
+
                                 let meta = format!(
                                     "{} · {}",
                                     entry.kind.label(),
                                     strings::format_bytes(entry.size_bytes)
                                 );
-                                clipped.text(
+                                let text_clip = Rect::from_min_max(
+                                    pos2(text_x, rect.top()),
+                                    pos2(text_x + max_text_w, rect.bottom()),
+                                );
+                                ui.painter().with_clip_rect(text_clip).text(
                                     pos2(text_x, rect.center().y + 11.0),
                                     egui::Align2::LEFT_CENTER,
                                     meta,
