@@ -2,6 +2,7 @@
 //! fluid motion principles. Runs as an Android NativeActivity (`cdylib`) and as
 //! a desktop test target.
 
+mod history;
 mod pdf_view;
 mod sheet_view;
 
@@ -14,21 +15,16 @@ use eframe::egui::{
 use engine::{BannerKind, DocumentView, InfoReason, OpenDocument};
 use extract::{Block, SectionLabel};
 use guard::Limits;
+use history::{HistoryStore, RecentEntry};
 use platform_android::SystemPrefs;
-use sniff::FileKind;
 use ui_kit::{icons, widgets, Palette, Radius, Spacing, Spring, TypeScale};
 
-#[derive(Debug, Clone)]
-pub struct RecentEntry {
-    pub name: String,
-    pub kind: FileKind,
-    pub size_bytes: u64,
-    pub bytes: Vec<u8>,
-}
+type ImageCache = HashMap<(usize, usize), Option<(TextureHandle, [f32; 2])>>;
 
 pub struct OpenOfficeApp {
     prefs: SystemPrefs,
     limits: Limits,
+    history: HistoryStore,
     recents: Vec<RecentEntry>,
     active: Option<OpenDocument>,
     show_info_sheet: bool,
@@ -38,7 +34,7 @@ pub struct OpenOfficeApp {
     theme_spring: Spring,
     view_spring: Spring,
     doc_zoom: Spring,
-    image_cache: HashMap<(usize, usize), Option<(TextureHandle, [f32; 2])>>,
+    image_cache: ImageCache,
     sheet_view: sheet_view::SheetViewState,
     pdf_view: pdf_view::PdfViewState,
     fonts_installed: bool,
@@ -53,10 +49,16 @@ impl Default for OpenOfficeApp {
 
 impl OpenOfficeApp {
     pub fn new(prefs: SystemPrefs) -> Self {
+        Self::with_history(prefs, HistoryStore::default())
+    }
+
+    fn with_history(prefs: SystemPrefs, history: HistoryStore) -> Self {
+        let recents = history.load();
         OpenOfficeApp {
             prefs,
             limits: Limits::default(),
-            recents: Vec::new(),
+            history,
+            recents,
             active: None,
             show_info_sheet: false,
             chrome_visible: true,
@@ -81,7 +83,8 @@ impl OpenOfficeApp {
 
     pub fn from_android() -> Self {
         let prefs = platform_android::read_system_prefs();
-        let mut app = Self::new(prefs);
+        let history = HistoryStore::new(platform_android::data_dir());
+        let mut app = Self::with_history(prefs, history);
         if let Some(file) = platform_android::poll_incoming_file() {
             app.open_bytes(file.name, file.bytes);
         }
@@ -96,17 +99,8 @@ impl OpenOfficeApp {
 
     pub fn open_bytes(&mut self, name: String, bytes: Vec<u8>) {
         let doc = engine::open(name.clone(), bytes.clone(), self.limits);
-        self.recents.retain(|r| r.name != name);
-        self.recents.insert(
-            0,
-            RecentEntry {
-                name,
-                kind: doc.kind,
-                size_bytes: doc.size_bytes,
-                bytes,
-            },
-        );
-        self.recents.truncate(12);
+        self.history
+            .record(&mut self.recents, name, doc.kind, doc.size_bytes, bytes);
         self.active = Some(doc);
         self.show_info_sheet = false;
         self.chrome_visible = true;
@@ -262,9 +256,11 @@ impl OpenOfficeApp {
     }
 
     /// iOS Inset Grouped List: one continuous rounded surface with inset
-    /// hairline dividers aligned to the text column and right disclosure chevrons.
+    /// hairline dividers aligned to the text column, right disclosure chevrons,
+    /// and a quiet "Clear" history action.
     fn show_recent_list(&mut self, ui: &mut egui::Ui, palette: Palette) {
         let mut clicked: Option<(String, Vec<u8>)> = None;
+        let mut clear_requested = false;
 
         egui::ScrollArea::vertical().show(ui, |ui| {
             egui::Frame::NONE
@@ -275,8 +271,31 @@ impl OpenOfficeApp {
                     bottom: (self.prefs.bottom_inset + Spacing::XL) as i8,
                 })
                 .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(format!("{}", self.recents.len()))
+                                .font(TypeScale::mono_meta())
+                                .color(palette.text_muted),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let resp = ui.add(
+                                egui::Button::new(
+                                    RichText::new(strings::ACTION_CLEAR_HISTORY)
+                                        .font(TypeScale::secondary())
+                                        .color(palette.text_secondary),
+                                )
+                                .frame(false),
+                            );
+                            if resp.clicked() {
+                                clear_requested = true;
+                            }
+                        });
+                    });
+                    ui.add_space(Spacing::SM);
+
                     egui::Frame::NONE
                         .fill(palette.surface)
+                        .stroke(Stroke::new(1.0_f32, palette.hairline))
                         .corner_radius(CornerRadius::same(Radius::CARD as u8))
                         .shadow(palette.paper_shadow())
                         .show(ui, |ui| {
@@ -349,14 +368,18 @@ impl OpenOfficeApp {
                                 }
 
                                 if resp.clicked() {
-                                    clicked = Some((entry.name.clone(), entry.bytes.clone()));
+                                    if let Some(bytes) = self.history.load_bytes(entry) {
+                                        clicked = Some((entry.name.clone(), bytes));
+                                    }
                                 }
                             }
                         });
                 });
         });
 
-        if let Some((name, bytes)) = clicked {
+        if clear_requested {
+            self.history.clear(&mut self.recents);
+        } else if let Some((name, bytes)) = clicked {
             self.open_bytes(name, bytes);
         }
     }
@@ -645,7 +668,7 @@ fn show_text_document(
     sections: &[extract::Section],
     banner: Option<BannerKind>,
     zoom: f32,
-    image_cache: &mut HashMap<(usize, usize), Option<(TextureHandle, [f32; 2])>>,
+    image_cache: &mut ImageCache,
     bottom_inset: f32,
     palette: Palette,
 ) {

@@ -14,6 +14,7 @@ pub const HOME_EMPTY_BODY: &str =
 pub const HOME_OPEN_FILE: &str = "Open file";
 pub const HOME_OPEN_SHORT: &str = "Open";
 pub const HOME_OPEN_SAMPLE: &str = "Open sample";
+pub const ACTION_CLEAR_HISTORY: &str = "Clear";
 
 pub const ACTION_BACK: &str = "Back";
 pub const ACTION_INFO: &str = "File info";

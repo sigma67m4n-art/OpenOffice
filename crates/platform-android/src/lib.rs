@@ -5,6 +5,8 @@
 //!
 //! Compiles as a harmless stub on desktop targets.
 
+use std::path::PathBuf;
+
 #[derive(Debug, Clone)]
 pub struct IncomingFile {
     pub name: String,
@@ -35,6 +37,7 @@ impl Default for SystemPrefs {
 #[cfg(target_os = "android")]
 mod imp {
     use std::ffi::c_void;
+    use std::path::PathBuf;
     use std::sync::atomic::{AtomicPtr, Ordering};
 
     use jni::objects::{JByteArray, JObject, JString, JValue};
@@ -49,6 +52,27 @@ mod imp {
     pub fn init(vm: *mut c_void, activity: *mut c_void) {
         JAVA_VM.store(vm, Ordering::Release);
         ACTIVITY.store(activity, Ordering::Release);
+    }
+
+    pub fn data_dir() -> Option<PathBuf> {
+        with_env("data_dir", |env, activity| {
+            let dir = env
+                .call_method(activity, "getFilesDir", "()Ljava/io/File;", &[])?
+                .l()?;
+            if dir.is_null() {
+                return Ok(None);
+            }
+            let path_obj = env
+                .call_method(&dir, "getAbsolutePath", "()Ljava/lang/String;", &[])?
+                .l()?;
+            if path_obj.is_null() {
+                return Ok(None);
+            }
+            let jstr = JString::from(path_obj);
+            let s = env.get_string(&jstr)?.to_string_lossy().into_owned();
+            Ok(Some(PathBuf::from(s)))
+        })
+        .flatten()
     }
 
     pub fn open_file_picker() {
@@ -256,7 +280,13 @@ mod imp {
 
 #[cfg(not(target_os = "android"))]
 mod imp {
+    use std::path::PathBuf;
+
     use super::{IncomingFile, SystemPrefs};
+
+    pub fn data_dir() -> Option<PathBuf> {
+        None
+    }
 
     pub fn open_file_picker() {}
 
@@ -271,4 +301,4 @@ mod imp {
 
 #[cfg(target_os = "android")]
 pub use imp::init;
-pub use imp::{open_file_picker, poll_incoming_file, read_system_prefs};
+pub use imp::{data_dir, open_file_picker, poll_incoming_file, read_system_prefs};
