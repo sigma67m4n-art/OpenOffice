@@ -1,0 +1,10 @@
+/target
+/build
+/fuzz/target
+/fuzz/corpus
+/fuzz/artifacts
+/corpus/external
+**/*.new.png
+**/*.diff.png
+*.jks
+*.keystore

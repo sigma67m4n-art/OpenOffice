@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Paper sheet -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#171717"
+        android:strokeAlpha="0.16"
+        android:strokeWidth="1.5"
+        android:pathData="M34,24 L62,24 L74,36 L74,84 L34,84 Z" />
+    <!-- Signature folded corner in ink blue -->
+    <path
+        android:fillColor="#1F5FBF"
+        android:pathData="M62,24 L74,36 L62,36 Z" />
+    <!-- Quiet text lines -->
+    <path
+        android:strokeColor="#525252"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M43,52 L65,52 M43,62 L65,62 M43,72 L56,72" />
+</vector>

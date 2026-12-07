@@ -1,0 +1,24 @@
+[package]
+name = "openoffice-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+sniff = { path = "../crates/sniff" }
+guard = { path = "../crates/guard" }
+extract = { path = "../crates/extract" }
+
+[[bin]]
+name = "fuzz_sniff"
+path = "fuzz_targets/fuzz_sniff.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_extract"
+path = "fuzz_targets/fuzz_extract.rs"
+doc = false

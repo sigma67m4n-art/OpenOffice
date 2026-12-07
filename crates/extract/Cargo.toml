@@ -1,0 +1,22 @@
+[package]
+name = "extract"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Tolerant plain-text extraction for every supported format; the always-works rung of the fallback ladder"
+
+[dependencies]
+sniff.workspace = true
+guard.workspace = true
+zip.workspace = true
+cfb.workspace = true
+quick-xml.workspace = true
+encoding_rs.workspace = true
+chardetng.workspace = true
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"

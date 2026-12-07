@@ -1,0 +1,65 @@
+name: Android Emulator
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
+
+      - name: Derive package ID
+        id: pkg
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]' | tr '-' '_' | sed 's/[^a-z0-9_]//g')
+          if [[ "$owner" =~ ^[0-9] || -z "$owner" ]]; then
+            owner="u_${owner}"
+          fi
+          echo "id=io.github.${owner}.openoffice" >> "$GITHUB_OUTPUT"
+
+      - name: Build x86_64 APK for emulator
+        run: bash scripts/build-apk.sh
+        env:
+          ABI: x86_64
+          PACKAGE_ID: ${{ steps.pkg.outputs.id }}
+
+      - name: Run app on Android Emulator (API 34)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set -euo pipefail
+            mkdir -p screenshots
+            adb install -r build/openoffice.apk
+            adb logcat -c
+            adb shell am start -n "${{ steps.pkg.outputs.id }}/android.app.NativeActivity"
+            sleep 4
+            adb exec-out screencap -p > screenshots/home.png
+            if adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal"; then
+              echo "Crash detected in logcat" >&2
+              adb logcat -d | tail -n 120
+              exit 1
+            fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screenshots
+          path: screenshots/
+          if-no-files-found: ignore

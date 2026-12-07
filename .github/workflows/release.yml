@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  MAX_APK_BYTES: 10485760
+
+jobs:
+  release-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
+
+      - name: Derive package ID
+        id: pkg
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]' | tr '-' '_' | sed 's/[^a-z0-9_]//g')
+          if [[ "$owner" =~ ^[0-9] || -z "$owner" ]]; then
+            owner="u_${owner}"
+          fi
+          echo "id=io.github.${owner}.openoffice" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APK
+        run: bash scripts/build-apk.sh
+        env:
+          ABI: arm64-v8a
+          PACKAGE_ID: ${{ steps.pkg.outputs.id }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+
+      - name: Verify APK size budget
+        run: |
+          size=$(stat -c%s build/openoffice.apk)
+          test "$size" -lt "$MAX_APK_BYTES"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/openoffice.apk
+          generate_release_notes: true

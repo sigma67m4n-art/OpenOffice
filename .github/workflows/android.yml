@@ -1,0 +1,61 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  MAX_APK_BYTES: 10485760
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
+
+      - name: Derive package ID from repository owner
+        id: pkg
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]' | tr '-' '_' | sed 's/[^a-z0-9_]//g')
+          if [[ "$owner" =~ ^[0-9] || -z "$owner" ]]; then
+            owner="u_${owner}"
+          fi
+          echo "id=io.github.${owner}.openoffice" >> "$GITHUB_OUTPUT"
+
+      - name: Build arm64-v8a APK
+        run: bash scripts/build-apk.sh
+        env:
+          ABI: arm64-v8a
+          PACKAGE_ID: ${{ steps.pkg.outputs.id }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+
+      - name: Enforce 10 MB APK budget
+        run: |
+          size=$(stat -c%s build/openoffice.apk)
+          kb=$((size / 1024))
+          mb=$(awk "BEGIN { printf \"%.2f\", $size / 1048576 }")
+          echo "### Android APK (arm64-v8a)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Package: \`${{ steps.pkg.outputs.id }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Size: **${mb} MB** (${kb} KB / budget 10.00 MB)" >> "$GITHUB_STEP_SUMMARY"
+          test "$size" -lt "$MAX_APK_BYTES"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openoffice-apk
+          path: build/openoffice.apk
+          if-no-files-found: error

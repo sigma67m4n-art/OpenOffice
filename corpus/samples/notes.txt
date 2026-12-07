@@ -1,0 +1,5 @@
+Quarterly review notes
+
+1. Mobile APK build runs in GitHub Actions with no Java or Gradle.
+2. Target size stays under 10 MB for arm64-v8a.
+3. Unsupported or damaged files fall back cleanly to text or file info.

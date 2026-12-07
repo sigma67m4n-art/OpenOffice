@@ -1,0 +1,193 @@
+//! Color, spacing, radius, and type tokens on a 4 px grid.
+
+use egui::{Color32, CornerRadius, FontFamily, FontId, Shadow, Stroke, Style, TextStyle, Visuals};
+use sniff::Family;
+
+pub struct Spacing;
+impl Spacing {
+    pub const XS: f32 = 4.0;
+    pub const SM: f32 = 8.0;
+    pub const MD: f32 = 12.0;
+    pub const LG: f32 = 16.0;
+    pub const XL: f32 = 24.0;
+    pub const XXL: f32 = 32.0;
+    pub const TOUCH_ROW: f32 = 44.0;
+    pub const TOP_BAR: f32 = 56.0;
+}
+
+pub struct Radius;
+impl Radius {
+    pub const TAG: f32 = 6.0;
+    pub const CONTROL: f32 = 10.0;
+    pub const CARD: f32 = 16.0;
+}
+
+pub struct TypeScale;
+impl TypeScale {
+    pub const META: f32 = 12.0;
+    pub const SECONDARY: f32 = 14.0;
+    pub const BODY: f32 = 15.0;
+    pub const TITLE: f32 = 18.0;
+    pub const DISPLAY: f32 = 28.0;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Palette {
+    pub dark: bool,
+    pub desk: Color32,
+    pub surface: Color32,
+    pub surface_floating: Color32,
+    pub raised: Color32,
+    pub hairline: Color32,
+    pub text_primary: Color32,
+    pub text_secondary: Color32,
+    pub text_muted: Color32,
+    pub accent: Color32,
+    pub on_accent: Color32,
+    pub warning_bg: Color32,
+    pub warning_fg: Color32,
+    pub page_paper: Color32,
+}
+
+impl Palette {
+    pub fn light() -> Self {
+        Palette {
+            dark: false,
+            desk: Color32::from_rgb(0xF4, 0xF4, 0xF5),
+            surface: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            surface_floating: Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, 240),
+            raised: Color32::from_rgb(0xEF, 0xEF, 0xF1),
+            hairline: Color32::from_rgba_unmultiplied(0x17, 0x17, 0x17, 20),
+            text_primary: Color32::from_rgb(0x17, 0x17, 0x17),
+            text_secondary: Color32::from_rgb(0x52, 0x52, 0x52),
+            text_muted: Color32::from_rgb(0x73, 0x73, 0x73),
+            accent: Color32::from_rgb(0x1F, 0x5F, 0xBF),
+            on_accent: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            warning_bg: Color32::from_rgb(0xFE, 0xF9, 0xE7),
+            warning_fg: Color32::from_rgb(0x7C, 0x4D, 0x08),
+            page_paper: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+        }
+    }
+
+    pub fn dark() -> Self {
+        Palette {
+            dark: true,
+            desk: Color32::from_rgb(0x14, 0x14, 0x15),
+            surface: Color32::from_rgb(0x19, 0x19, 0x1B),
+            surface_floating: Color32::from_rgba_unmultiplied(0x19, 0x19, 0x1B, 240),
+            raised: Color32::from_rgb(0x23, 0x23, 0x25),
+            hairline: Color32::from_rgba_unmultiplied(0xED, 0xED, 0xED, 20),
+            text_primary: Color32::from_rgb(0xED, 0xED, 0xED),
+            text_secondary: Color32::from_rgb(0xA1, 0xA1, 0xA6),
+            text_muted: Color32::from_rgb(0x85, 0x85, 0x8B),
+            accent: Color32::from_rgb(0x6E, 0xA0, 0xFF),
+            on_accent: Color32::from_rgb(0x0F, 0x0F, 0x10),
+            warning_bg: Color32::from_rgb(0x26, 0x21, 0x16),
+            warning_fg: Color32::from_rgb(0xE8, 0xC5, 0x7A),
+            page_paper: Color32::from_rgb(0x1E, 0x1E, 0x20),
+        }
+    }
+
+    pub fn for_mode(dark: bool) -> Self {
+        if dark {
+            Self::dark()
+        } else {
+            Self::light()
+        }
+    }
+
+    /// Signature color for the folded-corner document glyph. Never used on chrome.
+    pub fn family_color(self, family: Family) -> Color32 {
+        if self.dark {
+            match family {
+                Family::Document => Color32::from_rgb(0x60, 0xA5, 0xFA),
+                Family::Spreadsheet => Color32::from_rgb(0x4A, 0xDE, 0x80),
+                Family::Presentation => Color32::from_rgb(0xFB, 0x92, 0x3C),
+                Family::Pdf => Color32::from_rgb(0xF8, 0x71, 0x71),
+                Family::Text | Family::Other => self.text_muted,
+            }
+        } else {
+            match family {
+                Family::Document => Color32::from_rgb(0x25, 0x63, 0xEB),
+                Family::Spreadsheet => Color32::from_rgb(0x16, 0xA3, 0x4A),
+                Family::Presentation => Color32::from_rgb(0xEA, 0x58, 0x0C),
+                Family::Pdf => Color32::from_rgb(0xDC, 0x26, 0x26),
+                Family::Text | Family::Other => self.text_muted,
+            }
+        }
+    }
+
+    pub fn paper_shadow(self) -> Shadow {
+        if self.dark {
+            Shadow::NONE
+        } else {
+            Shadow {
+                offset: [0, 4],
+                blur: 16,
+                spread: 0,
+                color: Color32::from_rgba_unmultiplied(0, 0, 0, 14),
+            }
+        }
+    }
+}
+
+pub fn apply_theme(ctx: &egui::Context, dark: bool, font_scale: f32) -> Palette {
+    let palette = Palette::for_mode(dark);
+    let scale = font_scale.clamp(0.85, 1.5);
+
+    let mut visuals = if dark { Visuals::dark() } else { Visuals::light() };
+    visuals.panel_fill = palette.desk;
+    visuals.window_fill = palette.surface;
+    visuals.extreme_bg_color = palette.desk;
+    visuals.faint_bg_color = palette.raised;
+    visuals.window_corner_radius = CornerRadius::same(Radius::CARD as u8);
+    visuals.window_stroke = Stroke::new(1.0, palette.hairline);
+    visuals.window_shadow = palette.paper_shadow();
+    visuals.popup_shadow = palette.paper_shadow();
+    visuals.selection.bg_fill = palette.accent.gamma_multiply(0.22);
+    visuals.selection.stroke = Stroke::new(1.0, palette.accent);
+
+    let r = CornerRadius::same(Radius::CONTROL as u8);
+    visuals.widgets.noninteractive.bg_fill = palette.surface;
+    visuals.widgets.noninteractive.weak_bg_fill = palette.surface;
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, palette.hairline);
+    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, palette.text_primary);
+    visuals.widgets.noninteractive.corner_radius = r;
+
+    visuals.widgets.inactive.bg_fill = palette.raised;
+    visuals.widgets.inactive.weak_bg_fill = palette.raised;
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, palette.hairline);
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, palette.text_primary);
+    visuals.widgets.inactive.corner_radius = r;
+
+    visuals.widgets.hovered.bg_fill = palette.raised;
+    visuals.widgets.hovered.weak_bg_fill = palette.raised;
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, palette.hairline);
+    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, palette.text_primary);
+    visuals.widgets.hovered.corner_radius = r;
+    visuals.widgets.hovered.expansion = 0.0;
+
+    visuals.widgets.active.bg_fill = palette.raised;
+    visuals.widgets.active.weak_bg_fill = palette.raised;
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0, palette.accent);
+    visuals.widgets.active.fg_stroke = Stroke::new(1.0, palette.text_primary);
+    visuals.widgets.active.corner_radius = r;
+    visuals.widgets.active.expansion = 0.0;
+
+    let mut style = Style::default();
+    style.visuals = visuals;
+    style.spacing.item_spacing = egui::vec2(Spacing::SM, Spacing::SM);
+    style.spacing.button_padding = egui::vec2(Spacing::LG, Spacing::MD);
+    style.spacing.interact_size = egui::vec2(Spacing::TOUCH_ROW, Spacing::TOUCH_ROW);
+    style.text_styles = [
+        (TextStyle::Small, FontId::new(TypeScale::META * scale, FontFamily::Proportional)),
+        (TextStyle::Body, FontId::new(TypeScale::BODY * scale, FontFamily::Proportional)),
+        (TextStyle::Button, FontId::new(TypeScale::BODY * scale, FontFamily::Proportional)),
+        (TextStyle::Heading, FontId::new(TypeScale::TITLE * scale, FontFamily::Proportional)),
+        (TextStyle::Monospace, FontId::new(TypeScale::SECONDARY * scale, FontFamily::Monospace)),
+    ]
+    .into();
+
+    ctx.set_style(style);
+    palette
+}

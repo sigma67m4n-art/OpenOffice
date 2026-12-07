@@ -1,0 +1,40 @@
+[package]
+name = "openoffice-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "openoffice_app"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "openoffice"
+path = "src/main.rs"
+
+[dependencies]
+egui.workspace = true
+eframe.workspace = true
+engine.workspace = true
+extract.workspace = true
+guard.workspace = true
+sniff.workspace = true
+strings.workspace = true
+ui-kit.workspace = true
+platform-android.workspace = true
+log.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+eframe = { version = "0.31", default-features = false, features = ["android-native-activity", "default_fonts", "glow"] }
+winit = "0.30"
+android_logger = "0.15"
+
+[dev-dependencies]
+egui_kittest.workspace = true
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
