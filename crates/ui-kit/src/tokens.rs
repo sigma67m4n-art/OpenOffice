@@ -135,7 +135,11 @@ pub fn apply_theme(ctx: &egui::Context, dark: bool, font_scale: f32) -> Palette 
     let palette = Palette::for_mode(dark);
     let scale = font_scale.clamp(0.85, 1.5);
 
-    let mut visuals = if dark { Visuals::dark() } else { Visuals::light() };
+    let mut visuals = if dark {
+        Visuals::dark()
+    } else {
+        Visuals::light()
+    };
     visuals.panel_fill = palette.desk;
     visuals.window_fill = palette.surface;
     visuals.extreme_bg_color = palette.desk;
@@ -180,11 +184,26 @@ pub fn apply_theme(ctx: &egui::Context, dark: bool, font_scale: f32) -> Palette 
     style.spacing.button_padding = egui::vec2(Spacing::LG, Spacing::MD);
     style.spacing.interact_size = egui::vec2(Spacing::TOUCH_ROW, Spacing::TOUCH_ROW);
     style.text_styles = [
-        (TextStyle::Small, FontId::new(TypeScale::META * scale, FontFamily::Proportional)),
-        (TextStyle::Body, FontId::new(TypeScale::BODY * scale, FontFamily::Proportional)),
-        (TextStyle::Button, FontId::new(TypeScale::BODY * scale, FontFamily::Proportional)),
-        (TextStyle::Heading, FontId::new(TypeScale::TITLE * scale, FontFamily::Proportional)),
-        (TextStyle::Monospace, FontId::new(TypeScale::SECONDARY * scale, FontFamily::Monospace)),
+        (
+            TextStyle::Small,
+            FontId::new(TypeScale::META * scale, FontFamily::Proportional),
+        ),
+        (
+            TextStyle::Body,
+            FontId::new(TypeScale::BODY * scale, FontFamily::Proportional),
+        ),
+        (
+            TextStyle::Button,
+            FontId::new(TypeScale::BODY * scale, FontFamily::Proportional),
+        ),
+        (
+            TextStyle::Heading,
+            FontId::new(TypeScale::TITLE * scale, FontFamily::Proportional),
+        ),
+        (
+            TextStyle::Monospace,
+            FontId::new(TypeScale::SECONDARY * scale, FontFamily::Monospace),
+        ),
     ]
     .into();
 

@@ -57,7 +57,10 @@ impl OpenDocument {
             text = text.chars().take(limits.max_text_chars).collect();
         }
         self.view = DocumentView::Text {
-            sections: vec![Section { label: SectionLabel::None, text }],
+            sections: vec![Section {
+                label: SectionLabel::None,
+                text,
+            }],
             banner: Some(BannerKind::PlainTextPreview),
         };
     }
@@ -65,7 +68,9 @@ impl OpenDocument {
     pub fn outcome_tag(&self) -> &'static str {
         match &self.view {
             DocumentView::Text { banner: None, .. } => "full",
-            DocumentView::Text { banner: Some(_), .. } => "fallback_text",
+            DocumentView::Text {
+                banner: Some(_), ..
+            } => "fallback_text",
             DocumentView::Encrypted => "encrypted",
             DocumentView::Info { .. } => "info",
         }
@@ -81,7 +86,10 @@ pub fn open(name: String, bytes: Vec<u8>, limits: Limits) -> OpenDocument {
             name,
             size_bytes,
             kind: FileKind::Unknown,
-            view: DocumentView::Info { reason: InfoReason::TooLarge, looks_like_text: false },
+            view: DocumentView::Info {
+                reason: InfoReason::TooLarge,
+                looks_like_text: false,
+            },
             raw,
         };
     }
@@ -95,12 +103,21 @@ pub fn open(name: String, bytes: Vec<u8>, limits: Limits) -> OpenDocument {
     });
 
     match result {
-        Ok((kind, view)) => OpenDocument { name, size_bytes, kind, view, raw },
+        Ok((kind, view)) => OpenDocument {
+            name,
+            size_bytes,
+            kind,
+            view,
+            raw,
+        },
         Err(GuardError::TimedOut) => OpenDocument {
             name,
             size_bytes,
             kind: FileKind::Unknown,
-            view: DocumentView::Info { reason: InfoReason::TimedOut, looks_like_text: false },
+            view: DocumentView::Info {
+                reason: InfoReason::TimedOut,
+                looks_like_text: false,
+            },
             raw,
         },
         Err(GuardError::Panicked(msg)) => {
@@ -109,7 +126,10 @@ pub fn open(name: String, bytes: Vec<u8>, limits: Limits) -> OpenDocument {
                 name,
                 size_bytes,
                 kind: FileKind::Unknown,
-                view: DocumentView::Info { reason: InfoReason::Damaged, looks_like_text: false },
+                view: DocumentView::Info {
+                    reason: InfoReason::Damaged,
+                    looks_like_text: false,
+                },
                 raw,
             }
         }
@@ -119,7 +139,10 @@ pub fn open(name: String, bytes: Vec<u8>, limits: Limits) -> OpenDocument {
                 name,
                 size_bytes,
                 kind: FileKind::Unknown,
-                view: DocumentView::Info { reason: InfoReason::Damaged, looks_like_text: false },
+                view: DocumentView::Info {
+                    reason: InfoReason::Damaged,
+                    looks_like_text: false,
+                },
                 raw,
             }
         }
@@ -128,14 +151,20 @@ pub fn open(name: String, bytes: Vec<u8>, limits: Limits) -> OpenDocument {
 
 fn build_view(kind: FileKind, bytes: &[u8], limits: &Limits) -> DocumentView {
     if bytes.is_empty() {
-        return DocumentView::Info { reason: InfoReason::Empty, looks_like_text: false };
+        return DocumentView::Info {
+            reason: InfoReason::Empty,
+            looks_like_text: false,
+        };
     }
     if kind == FileKind::EncryptedOffice {
         return DocumentView::Encrypted;
     }
     if kind == FileKind::Pdf {
         // Native PDF rendering lands in Phase 2 (hayro).
-        return DocumentView::Info { reason: InfoReason::FormatNotReady, looks_like_text: false };
+        return DocumentView::Info {
+            reason: InfoReason::FormatNotReady,
+            looks_like_text: false,
+        };
     }
     if kind == FileKind::Unknown {
         return DocumentView::Info {
@@ -157,15 +186,23 @@ fn build_view(kind: FileKind, bytes: &[u8], limits: &Limits) -> DocumentView {
             } else {
                 None
             };
-            DocumentView::Text { sections: extracted.sections, banner }
+            DocumentView::Text {
+                sections: extracted.sections,
+                banner,
+            }
         }
-        Ok(_) => DocumentView::Info { reason: InfoReason::Empty, looks_like_text: false },
-        Err(ExtractError::TooLarge) => {
-            DocumentView::Info { reason: InfoReason::TooLarge, looks_like_text: false }
-        }
-        Err(ExtractError::Unsupported) => {
-            DocumentView::Info { reason: InfoReason::FormatNotReady, looks_like_text: false }
-        }
+        Ok(_) => DocumentView::Info {
+            reason: InfoReason::Empty,
+            looks_like_text: false,
+        },
+        Err(ExtractError::TooLarge) => DocumentView::Info {
+            reason: InfoReason::TooLarge,
+            looks_like_text: false,
+        },
+        Err(ExtractError::Unsupported) => DocumentView::Info {
+            reason: InfoReason::FormatNotReady,
+            looks_like_text: false,
+        },
         Err(ExtractError::Container(_)) => DocumentView::Info {
             reason: InfoReason::Damaged,
             looks_like_text: has_printable_text(bytes),
@@ -191,24 +228,38 @@ mod tests {
 
     #[test]
     fn opens_plain_text() {
-        let doc = open("notes.txt".into(), b"Hello world".to_vec(), Limits::default());
+        let doc = open(
+            "notes.txt".into(),
+            b"Hello world".to_vec(),
+            Limits::default(),
+        );
         assert_eq!(doc.kind, FileKind::Txt);
         assert_eq!(doc.outcome_tag(), "full");
     }
 
     #[test]
     fn binary_garbage_yields_info_screen_never_panics() {
-        let doc = open("mystery.bin".into(), vec![0, 1, 2, 3, 0, 255, 128, 0], Limits::default());
+        let doc = open(
+            "mystery.bin".into(),
+            vec![0, 1, 2, 3, 0, 255, 128, 0],
+            Limits::default(),
+        );
         assert_eq!(doc.outcome_tag(), "info");
     }
 
     #[test]
     fn oversized_file_rejected_before_parsing() {
-        let limits = Limits { max_file_bytes: 4, ..Limits::default() };
+        let limits = Limits {
+            max_file_bytes: 4,
+            ..Limits::default()
+        };
         let doc = open("big.txt".into(), b"123456789".to_vec(), limits);
         assert!(matches!(
             doc.view,
-            DocumentView::Info { reason: InfoReason::TooLarge, .. }
+            DocumentView::Info {
+                reason: InfoReason::TooLarge,
+                ..
+            }
         ));
     }
 }

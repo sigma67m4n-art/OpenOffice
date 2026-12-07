@@ -182,10 +182,7 @@ impl OpenOfficeApp {
 
             ui.add_space(Spacing::XL);
             if widgets::button(ui, strings::HOME_OPEN_SAMPLE, true, palette).clicked() {
-                self.open_bytes(
-                    "Welcome.txt".to_owned(),
-                    SAMPLE_WELCOME.as_bytes().to_vec(),
-                );
+                self.open_bytes("Welcome.txt".to_owned(), SAMPLE_WELCOME.as_bytes().to_vec());
             }
         });
     }
@@ -203,7 +200,11 @@ impl OpenOfficeApp {
                             Sense::click(),
                         );
                         let pressed = resp.is_pointer_button_down_on();
-                        let fill = if pressed { palette.raised } else { palette.surface };
+                        let fill = if pressed {
+                            palette.raised
+                        } else {
+                            palette.surface
+                        };
                         ui.painter().rect(
                             rect,
                             CornerRadius::same(Radius::CONTROL as u8),
@@ -482,9 +483,10 @@ fn show_info_screen(
         InfoReason::TimedOut => (strings::INFO_TIMED_OUT_TITLE, strings::INFO_TIMED_OUT_BODY),
         InfoReason::FormatNotReady => (strings::INFO_NOT_READY_TITLE, strings::INFO_NOT_READY_BODY),
         InfoReason::Damaged => (strings::INFO_DAMAGED_TITLE, strings::INFO_DAMAGED_BODY),
-        InfoReason::Unrecognized => {
-            (strings::INFO_UNRECOGNIZED_TITLE, strings::INFO_UNRECOGNIZED_BODY)
-        }
+        InfoReason::Unrecognized => (
+            strings::INFO_UNRECOGNIZED_TITLE,
+            strings::INFO_UNRECOGNIZED_BODY,
+        ),
         InfoReason::Empty => (strings::INFO_EMPTY_TITLE, strings::INFO_EMPTY_BODY),
     };
     show_card_screen(ui, doc, palette, title, body, false, looks_like_text)

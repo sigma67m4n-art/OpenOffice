@@ -48,7 +48,10 @@ pub fn scan(kind: FileKind, bytes: &[u8], limits: &Limits) -> Result<Extracted, 
     let text = sink.finish();
     if !text.trim().is_empty() {
         return Ok(Extracted {
-            sections: vec![Section { label: SectionLabel::None, text }],
+            sections: vec![Section {
+                label: SectionLabel::None,
+                text,
+            }],
             partial: true,
             truncated: false,
             rough: true,
@@ -63,7 +66,10 @@ pub fn scan(kind: FileKind, bytes: &[u8], limits: &Limits) -> Result<Extracted, 
 fn finish(sink: Sink) -> Extracted {
     let truncated = sink.truncated();
     Extracted {
-        sections: vec![Section { label: SectionLabel::None, text: sink.finish() }],
+        sections: vec![Section {
+            label: SectionLabel::None,
+            text: sink.finish(),
+        }],
         partial: true,
         truncated,
         rough: true,
@@ -74,7 +80,9 @@ fn scan_utf16le_runs(data: &[u8], sink: &mut Sink) {
     let mut run = String::new();
     let mut i = 0usize;
     while i + 1 < data.len() && !sink.is_full() {
-        let (Some(&lo), Some(&hi)) = (data.get(i), data.get(i + 1)) else { break };
+        let (Some(&lo), Some(&hi)) = (data.get(i), data.get(i + 1)) else {
+            break;
+        };
         let code = u16::from_le_bytes([lo, hi]);
         if is_readable_u16(code) {
             if let Some(c) = char::from_u32(u32::from(code)) {

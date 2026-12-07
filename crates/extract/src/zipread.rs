@@ -15,7 +15,11 @@ impl<'a> Zip<'a> {
     pub fn open(bytes: &'a [u8], limits: &Limits) -> Result<Self, ExtractError> {
         let archive = zip::ZipArchive::new(Cursor::new(bytes))
             .map_err(|e| ExtractError::Container(e.to_string()))?;
-        Ok(Zip { archive, inflated: 0, limits: *limits })
+        Ok(Zip {
+            archive,
+            inflated: 0,
+            limits: *limits,
+        })
     }
 
     pub fn names(&self) -> Vec<String> {

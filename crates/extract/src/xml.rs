@@ -26,7 +26,10 @@ pub fn docx(bytes: &[u8], limits: &Limits) -> Result<Extracted, ExtractError> {
 
     let truncated = sink.truncated();
     Ok(Extracted {
-        sections: vec![Section { label: SectionLabel::None, text: sink.finish() }],
+        sections: vec![Section {
+            label: SectionLabel::None,
+            text: sink.finish(),
+        }],
         partial,
         truncated,
         rough: false,
@@ -62,7 +65,10 @@ pub fn pptx(bytes: &[u8], limits: &Limits) -> Result<Extracted, ExtractError> {
                 }
                 let text = sink.finish();
                 remaining = remaining.saturating_sub(text.chars().count());
-                sections.push(Section { label: SectionLabel::Slide(num), text });
+                sections.push(Section {
+                    label: SectionLabel::Slide(num),
+                    text,
+                });
             }
             Ok(None) => partial = true,
             Err(ExtractError::TooLarge) => return Err(ExtractError::TooLarge),
@@ -70,7 +76,12 @@ pub fn pptx(bytes: &[u8], limits: &Limits) -> Result<Extracted, ExtractError> {
         }
     }
 
-    Ok(Extracted { sections, partial, truncated, rough: false })
+    Ok(Extracted {
+        sections,
+        partial,
+        truncated,
+        rough: false,
+    })
 }
 
 pub fn xlsx(bytes: &[u8], limits: &Limits) -> Result<Extracted, ExtractError> {
@@ -109,7 +120,10 @@ pub fn xlsx(bytes: &[u8], limits: &Limits) -> Result<Extracted, ExtractError> {
                 }
                 let text = sink.finish();
                 remaining = remaining.saturating_sub(text.chars().count());
-                sections.push(Section { label: SectionLabel::Sheet(num), text });
+                sections.push(Section {
+                    label: SectionLabel::Sheet(num),
+                    text,
+                });
             }
             Ok(None) => partial = true,
             Err(ExtractError::TooLarge) => return Err(ExtractError::TooLarge),
@@ -117,7 +131,12 @@ pub fn xlsx(bytes: &[u8], limits: &Limits) -> Result<Extracted, ExtractError> {
         }
     }
 
-    Ok(Extracted { sections, partial, truncated, rough: false })
+    Ok(Extracted {
+        sections,
+        partial,
+        truncated,
+        rough: false,
+    })
 }
 
 pub fn odf(kind: FileKind, bytes: &[u8], limits: &Limits) -> Result<Extracted, ExtractError> {
@@ -131,7 +150,10 @@ pub fn odf(kind: FileKind, bytes: &[u8], limits: &Limits) -> Result<Extracted, E
     let ok = walk_odf_text(&xml, kind, &mut sink);
     let truncated = sink.truncated();
     Ok(Extracted {
-        sections: vec![Section { label: SectionLabel::None, text: sink.finish() }],
+        sections: vec![Section {
+            label: SectionLabel::None,
+            text: sink.finish(),
+        }],
         partial: !ok,
         truncated,
         rough: false,
@@ -357,7 +379,10 @@ mod tests {
             br#"<w:document><w:body><w:p><w:r><w:t>Hello &amp; welcome</w:t></w:r></w:p><w:p><w:r><w:t>Second line</w:t></w:r></w:p></w:body></w:document>"#,
         )]);
         let out = docx(&bytes, &Limits::default()).unwrap();
-        assert_eq!(out.sections.first().unwrap().text, "Hello & welcome\nSecond line");
+        assert_eq!(
+            out.sections.first().unwrap().text,
+            "Hello & welcome\nSecond line"
+        );
         assert!(!out.partial);
     }
 

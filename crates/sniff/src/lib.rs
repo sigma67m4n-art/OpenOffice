@@ -88,7 +88,10 @@ impl FileKind {
     }
 
     pub fn from_str_lossy(s: &str) -> FileKind {
-        ALL.iter().copied().find(|k| k.as_str() == s).unwrap_or(FileKind::Unknown)
+        ALL.iter()
+            .copied()
+            .find(|k| k.as_str() == s)
+            .unwrap_or(FileKind::Unknown)
     }
 }
 
@@ -174,7 +177,11 @@ fn detect_zip(bytes: &[u8]) -> Option<FileKind> {
 
     if let Ok(entry) = zip.by_name("mimetype") {
         let mut mime = String::new();
-        if entry.take(MAX_MIMETYPE_LEN).read_to_string(&mut mime).is_ok() {
+        if entry
+            .take(MAX_MIMETYPE_LEN)
+            .read_to_string(&mut mime)
+            .is_ok()
+        {
             let mime = mime.trim();
             // Templates (…text-template) are viewed the same way as documents.
             if mime.starts_with("application/vnd.oasis.opendocument.text") {
@@ -270,12 +277,18 @@ mod tests {
 
     #[test]
     fn detects_rtf_even_with_doc_extension() {
-        assert_eq!(detect(b"{\\rtf1\\ansi hello}", Some("letter.doc")), FileKind::Rtf);
+        assert_eq!(
+            detect(b"{\\rtf1\\ansi hello}", Some("letter.doc")),
+            FileKind::Rtf
+        );
     }
 
     #[test]
     fn detects_ooxml_parts() {
-        let docx = zip_with(&[("[Content_Types].xml", b"<x/>"), ("word/document.xml", b"<x/>")]);
+        let docx = zip_with(&[
+            ("[Content_Types].xml", b"<x/>"),
+            ("word/document.xml", b"<x/>"),
+        ]);
         assert_eq!(detect(&docx, Some("a.bin")), FileKind::Docx);
         let xlsx = zip_with(&[("xl/workbook.xml", b"<x/>")]);
         assert_eq!(detect(&xlsx, None), FileKind::Xlsx);
@@ -287,7 +300,10 @@ mod tests {
     fn detects_odf_by_mimetype() {
         let odt = zip_with(&[("mimetype", b"application/vnd.oasis.opendocument.text")]);
         assert_eq!(detect(&odt, None), FileKind::Odt);
-        let ods = zip_with(&[("mimetype", b"application/vnd.oasis.opendocument.spreadsheet")]);
+        let ods = zip_with(&[(
+            "mimetype",
+            b"application/vnd.oasis.opendocument.spreadsheet",
+        )]);
         assert_eq!(detect(&ods, None), FileKind::Ods);
     }
 

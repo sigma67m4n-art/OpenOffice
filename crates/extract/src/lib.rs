@@ -90,7 +90,10 @@ pub fn extract(kind: FileKind, bytes: &[u8], limits: &Limits) -> Result<Extracte
 fn single(sink: sink::Sink, partial: bool) -> Extracted {
     let truncated = sink.truncated();
     Extracted {
-        sections: vec![Section { label: SectionLabel::None, text: sink.finish() }],
+        sections: vec![Section {
+            label: SectionLabel::None,
+            text: sink.finish(),
+        }],
         partial,
         truncated,
         rough: false,

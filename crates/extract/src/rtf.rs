@@ -51,7 +51,10 @@ pub fn to_text(bytes: &[u8], max_chars: usize) -> Sink {
         let Some(&b) = bytes.get(i) else { break };
         match b {
             b'{' => {
-                let top = stack.last().copied().unwrap_or(GroupState { skip: false, uc: 1 });
+                let top = stack
+                    .last()
+                    .copied()
+                    .unwrap_or(GroupState { skip: false, uc: 1 });
                 if stack.len() < 256 {
                     stack.push(top);
                 }
@@ -125,10 +128,9 @@ pub fn to_text(bytes: &[u8], max_chars: usize) -> Sink {
                             i += 1;
                         }
                         let param: Option<i32> = if i > num_start {
-                            let raw = std::str::from_utf8(
-                                bytes.get(num_start..i).unwrap_or_default(),
-                            )
-                            .unwrap_or_default();
+                            let raw =
+                                std::str::from_utf8(bytes.get(num_start..i).unwrap_or_default())
+                                    .unwrap_or_default();
                             raw.parse::<i32>().ok().map(|v| if neg { -v } else { v })
                         } else {
                             None

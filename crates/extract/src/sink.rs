@@ -8,7 +8,12 @@ pub struct Sink {
 
 impl Sink {
     pub fn new(max_chars: usize) -> Self {
-        Sink { buf: String::new(), chars: 0, max: max_chars, truncated: false }
+        Sink {
+            buf: String::new(),
+            chars: 0,
+            max: max_chars,
+            truncated: false,
+        }
     }
 
     pub fn push(&mut self, s: &str) {

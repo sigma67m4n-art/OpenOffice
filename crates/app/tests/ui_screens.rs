@@ -44,7 +44,10 @@ fn viewer_text_and_fallback_render_cleanly() {
         reduced_motion: true,
         font_scale: 1.0,
     });
-    app.open_bytes("Report.txt".into(), b"Quarterly summary\n\nAll systems steady.".to_vec());
+    app.open_bytes(
+        "Report.txt".into(),
+        b"Quarterly summary\n\nAll systems steady.".to_vec(),
+    );
     let mut harness = Harness::builder()
         .with_size(phone_size())
         .build(move |ctx| app.render(ctx));

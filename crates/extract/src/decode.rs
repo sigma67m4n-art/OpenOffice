@@ -61,7 +61,10 @@ mod tests {
 
     #[test]
     fn utf16_without_bom() {
-        let bytes: Vec<u8> = "plain text here".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let bytes: Vec<u8> = "plain text here"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
         assert_eq!(decode_text(&bytes), "plain text here");
     }
 

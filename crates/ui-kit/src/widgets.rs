@@ -10,7 +10,11 @@ pub fn button(ui: &mut Ui, label: &str, primary: bool, palette: Palette) -> Resp
     let text_galley = ui.painter().layout_no_wrap(
         label.to_owned(),
         font,
-        if primary { palette.on_accent } else { palette.text_primary },
+        if primary {
+            palette.on_accent
+        } else {
+            palette.text_primary
+        },
     );
     let desired = vec2(
         (text_galley.size().x + Spacing::XL * 2.0).max(96.0),
@@ -66,7 +70,11 @@ pub fn icon_button(
         ui.allocate_exact_size(vec2(Spacing::TOUCH_ROW, Spacing::TOUCH_ROW), Sense::click());
     let pressed = response.is_pointer_button_down_on();
     if pressed || response.hovered() {
-        let bg = if pressed { palette.raised } else { palette.hairline };
+        let bg = if pressed {
+            palette.raised
+        } else {
+            palette.hairline
+        };
         ui.painter().rect_filled(
             rect.shrink(4.0),
             CornerRadius::same(Radius::CONTROL as u8),
@@ -83,7 +91,10 @@ pub fn notice_banner(ui: &mut Ui, text: &str, palette: Palette) {
         .fill(palette.warning_bg)
         .stroke(Stroke::new(1.0, palette.hairline))
         .corner_radius(CornerRadius::same(Radius::CONTROL as u8))
-        .inner_margin(egui::Margin::symmetric(Spacing::MD as i8, Spacing::SM as i8))
+        .inner_margin(egui::Margin::symmetric(
+            Spacing::MD as i8,
+            Spacing::SM as i8,
+        ))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(

@@ -20,7 +20,9 @@ struct Counts {
 }
 
 fn main() -> ExitCode {
-    let dir = env::args().nth(1).unwrap_or_else(|| "corpus/samples".to_owned());
+    let dir = env::args()
+        .nth(1)
+        .unwrap_or_else(|| "corpus/samples".to_owned());
     let mut files = Vec::new();
     collect_files(Path::new(&dir), &mut files);
     files.sort();
@@ -49,7 +51,9 @@ fn main() -> ExitCode {
         let entry = by_format.entry(doc.kind.label()).or_default();
         match &doc.view {
             DocumentView::Text { banner: None, .. } => entry.full += 1,
-            DocumentView::Text { banner: Some(_), .. } => entry.fallback_text += 1,
+            DocumentView::Text {
+                banner: Some(_), ..
+            } => entry.fallback_text += 1,
             DocumentView::Encrypted => entry.encrypted += 1,
             DocumentView::Info {
                 reason: InfoReason::TimedOut,

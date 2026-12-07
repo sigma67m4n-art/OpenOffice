@@ -40,12 +40,10 @@ pub const INFO_NOT_READY_BODY: &str =
     "OpenOffice recognizes this file, and its renderer is scheduled for an upcoming phase.";
 
 pub const INFO_DAMAGED_TITLE: &str = "File appears damaged";
-pub const INFO_DAMAGED_BODY: &str =
-    "The file structure could not be read normally.";
+pub const INFO_DAMAGED_BODY: &str = "The file structure could not be read normally.";
 
 pub const INFO_UNRECOGNIZED_TITLE: &str = "Unrecognized file";
-pub const INFO_UNRECOGNIZED_BODY: &str =
-    "OpenOffice does not recognize this file format.";
+pub const INFO_UNRECOGNIZED_BODY: &str = "OpenOffice does not recognize this file format.";
 
 pub const INFO_EMPTY_TITLE: &str = "Empty file";
 pub const INFO_EMPTY_BODY: &str = "This file has no readable text.";
