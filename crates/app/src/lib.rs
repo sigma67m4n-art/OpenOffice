@@ -63,7 +63,7 @@ impl OpenOfficeApp {
     pub fn from_android() -> Self {
         let prefs = platform_android::read_system_prefs();
         let mut app = Self::new(prefs);
-        if let Some(file) = platform_android::read_launch_intent(app.limits.max_file_bytes) {
+        if let Some(file) = platform_android::poll_incoming_file() {
             app.open_bytes(file.name, file.bytes);
         }
         app
@@ -105,6 +105,13 @@ impl OpenOfficeApp {
             ctx.request_repaint();
             return;
         }
+
+        // Pick up files delivered by ACTION_OPEN_DOCUMENT, ACTION_VIEW, or ACTION_SEND.
+        if let Some(file) = platform_android::poll_incoming_file() {
+            self.open_bytes(file.name, file.bytes);
+        }
+        #[cfg(target_os = "android")]
+        ctx.request_repaint_after(std::time::Duration::from_millis(250));
 
         let palette = if !self.theme_initialized {
             self.theme_initialized = true;
@@ -157,6 +164,16 @@ impl OpenOfficeApp {
                                     {
                                         self.set_dark_mode(!self.prefs.dark_mode);
                                     }
+                                    ui.add_space(Spacing::SM);
+                                    if widgets::header_primary_button(
+                                        ui,
+                                        strings::HOME_OPEN_SHORT,
+                                        palette,
+                                    )
+                                    .clicked()
+                                    {
+                                        platform_android::open_file_picker();
+                                    }
                                 },
                             );
                         });
@@ -205,7 +222,11 @@ impl OpenOfficeApp {
             });
 
             ui.add_space(Spacing::XL + Spacing::XS);
-            if widgets::button(ui, strings::HOME_OPEN_SAMPLE, true, palette).clicked() {
+            if widgets::button(ui, strings::HOME_OPEN_FILE, true, palette).clicked() {
+                platform_android::open_file_picker();
+            }
+            ui.add_space(Spacing::MD);
+            if widgets::button(ui, strings::HOME_OPEN_SAMPLE, false, palette).clicked() {
                 self.open_bytes("Welcome.txt".to_owned(), SAMPLE_WELCOME.as_bytes().to_vec());
             }
         });

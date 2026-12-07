@@ -44,8 +44,13 @@ echo "==> Compiling and linking Android resources"
     --manifest "$OUT_DIR/AndroidManifest.xml" \
     "$OUT_DIR/res.zip"
 
-echo "==> Packaging native library (uncompressed for mmap / extractNativeLibs=false)"
-(cd "$OUT_DIR" && zip -0 -r unsigned.apk "lib/$ABI/libopenoffice_app.so")
+echo "==> Compiling thin Java MainActivity bridge (~3 KB classes.dex)"
+mkdir -p "$OUT_DIR/classes"
+javac -source 8 -target 8 -bootclasspath "$PLATFORM_JAR" -d "$OUT_DIR/classes" android/java/io/github/openoffice/MainActivity.java
+"$BUILD_TOOLS_DIR/d8" --min-api "$MIN_SDK" --lib "$PLATFORM_JAR" --output "$OUT_DIR" "$OUT_DIR"/classes/io/github/openoffice/*.class
+
+echo "==> Packaging native library and classes.dex"
+(cd "$OUT_DIR" && zip -u unsigned.apk classes.dex && zip -0 -r unsigned.apk "lib/$ABI/libopenoffice_app.so")
 
 echo "==> Aligning APK (16 KB page alignment for Android 15+)"
 "$BUILD_TOOLS_DIR/zipalign" -P 16 -f 4 "$OUT_DIR/unsigned.apk" "$OUT_DIR/aligned.apk"

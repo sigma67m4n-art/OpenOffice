@@ -6,21 +6,21 @@ use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Response, Sense, S
 use crate::icons;
 use crate::tokens::{Palette, Radius, Spacing, TypeScale};
 
-/// Rounded Apple-style primary or secondary button (`50 dp` tall for primary,
-/// `44 dp` for secondary) that responds on pointer-down with a `0.97` scale.
+/// Primary button uses the high-contrast charcoal/off-white ramp per unslop;
+/// secondary uses the card surface with a quiet hairline.
 pub fn button(ui: &mut Ui, label: &str, primary: bool, palette: Palette) -> Response {
     let font = TypeScale::body_medium();
     let text_galley = ui.painter().layout_no_wrap(
         label.to_owned(),
         font,
         if primary {
-            palette.on_accent
+            palette.primary_btn_fg
         } else {
             palette.text_primary
         },
     );
-    let height = if primary { 50.0 } else { Spacing::TOUCH_ROW };
-    let min_w = if primary { 196.0 } else { 88.0 };
+    let height = if primary { 48.0 } else { Spacing::TOUCH_ROW };
+    let min_w = if primary { 188.0 } else { 140.0 };
     let desired = vec2(
         (text_galley.size().x + Spacing::XXL * 1.5).max(min_w),
         height,
@@ -36,18 +36,18 @@ pub fn button(ui: &mut Ui, label: &str, primary: bool, palette: Palette) -> Resp
 
     let (fill, stroke) = if primary {
         let base = if pressed {
-            palette.accent.gamma_multiply(0.84)
+            palette.primary_btn_bg.gamma_multiply(0.84)
         } else {
-            palette.accent
+            palette.primary_btn_bg
         };
         (base, Stroke::NONE)
     } else {
         let base = if pressed {
             palette.raised.gamma_multiply(0.88)
         } else {
-            palette.raised
+            palette.surface
         };
-        (base, Stroke::NONE)
+        (base, Stroke::new(1.0_f32, palette.hairline))
     };
 
     ui.painter().rect(
@@ -63,6 +63,34 @@ pub fn button(ui: &mut Ui, label: &str, primary: bool, palette: Palette) -> Resp
         Color32::TRANSPARENT,
     );
     response
+}
+
+/// Compact header button (`36 dp` visual inside `44 dp` touch height) for "Open".
+pub fn header_primary_button(ui: &mut Ui, label: &str, palette: Palette) -> Response {
+    let galley = ui.painter().layout_no_wrap(
+        label.to_owned(),
+        TypeScale::secondary(),
+        palette.primary_btn_fg,
+    );
+    let desired = vec2(
+        (galley.size().x + Spacing::LG * 2.0).max(72.0),
+        Spacing::TOUCH_ROW,
+    );
+    let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
+    let draw_rect = rect.shrink2(vec2(0.0, 4.0));
+    let fill = if resp.is_pointer_button_down_on() {
+        palette.primary_btn_bg.gamma_multiply(0.84)
+    } else {
+        palette.primary_btn_bg
+    };
+    ui.painter()
+        .rect_filled(draw_rect, CornerRadius::same(Radius::CONTROL as u8), fill);
+    ui.painter().galley(
+        draw_rect.center() - galley.size() * 0.5,
+        galley,
+        Color32::TRANSPARENT,
+    );
+    resp
 }
 
 /// iOS-style `< Back` button tinted with the system accent color.

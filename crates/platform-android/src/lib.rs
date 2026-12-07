@@ -1,6 +1,9 @@
-//! Android JNI bridge: reads the incoming `ACTION_VIEW` intent via
-//! `ContentResolver` and queries system dark-mode, font-scale, and reduced-motion
-//! preferences. Compiles as a harmless stub on desktop targets.
+//! Android JNI bridge to `io.github.openoffice.MainActivity`:
+//! - Launches Android's system file picker (`ACTION_OPEN_DOCUMENT`)
+//! - Polls incoming files from `ACTION_VIEW`, `ACTION_SEND`, or the file picker
+//! - Reads system dark mode, reduced motion, font scale, and safe-area insets
+//!
+//! Compiles as a harmless stub on desktop targets.
 
 #[derive(Debug, Clone)]
 pub struct IncomingFile {
@@ -31,18 +34,22 @@ impl Default for SystemPrefs {
 
 #[cfg(target_os = "android")]
 mod imp {
-    use jni::objects::{JObject, JString, JValue};
+    use jni::objects::{JByteArray, JObject, JString, JValue};
     use jni::JavaVM;
 
     use super::{IncomingFile, SystemPrefs};
 
-    const CHUNK_SIZE: usize = 64 * 1024;
+    pub fn open_file_picker() {
+        if let Err(e) = open_file_picker_inner() {
+            log::warn!("failed to launch Android file picker: {e}");
+        }
+    }
 
-    pub fn read_launch_intent(max_bytes: u64) -> Option<IncomingFile> {
-        match read_launch_intent_inner(max_bytes) {
+    pub fn poll_incoming_file() -> Option<IncomingFile> {
+        match poll_incoming_file_inner() {
             Ok(file) => file,
             Err(e) => {
-                log::warn!("failed to read launch intent: {e}");
+                log::warn!("failed to poll incoming file: {e}");
                 None
             }
         }
@@ -66,93 +73,41 @@ mod imp {
         Ok((vm, activity))
     }
 
-    fn read_launch_intent_inner(max_bytes: u64) -> jni::errors::Result<Option<IncomingFile>> {
+    fn open_file_picker_inner() -> jni::errors::Result<()> {
+        let (vm, activity) = attach()?;
+        let mut env = vm.attach_current_thread()?;
+        env.call_method(&activity, "openFilePicker", "()V", &[])?;
+        Ok(())
+    }
+
+    fn poll_incoming_file_inner() -> jni::errors::Result<Option<IncomingFile>> {
         let (vm, activity) = attach()?;
         let mut env = vm.attach_current_thread()?;
 
-        let intent = env
-            .call_method(&activity, "getIntent", "()Landroid/content/Intent;", &[])?
-            .l()?;
-        if intent.is_null() {
+        let has_file = env.get_field(&activity, "hasPendingFile", "Z")?.z()?;
+        if !has_file {
             return Ok(None);
         }
 
-        let uri = env
-            .call_method(&intent, "getData", "()Landroid/net/Uri;", &[])?
+        let name_obj = env
+            .call_method(&activity, "takePendingName", "()Ljava/lang/String;", &[])?
             .l()?;
-        if uri.is_null() {
-            return Ok(None);
-        }
-
-        let name = uri_display_name(&mut env, &uri).unwrap_or_else(|| "Document".to_owned());
-
-        let resolver = env
-            .call_method(
-                &activity,
-                "getContentResolver",
-                "()Landroid/content/ContentResolver;",
-                &[],
-            )?
-            .l()?;
-        if resolver.is_null() {
-            return Ok(None);
-        }
-
-        let stream = env
-            .call_method(
-                &resolver,
-                "openInputStream",
-                "(Landroid/net/Uri;)Ljava/io/InputStream;",
-                &[JValue::Object(&uri)],
-            )?
-            .l()?;
-        if stream.is_null() {
-            return Ok(None);
-        }
-
-        let jbuf = env.new_byte_array(CHUNK_SIZE as i32)?;
-        let mut tmp = vec![0i8; CHUNK_SIZE];
-        let mut out = Vec::new();
-        let cap = max_bytes.saturating_add(1);
-
-        loop {
-            let n = env
-                .call_method(&stream, "read", "([B)I", &[JValue::Object(&jbuf)])?
-                .i()?;
-            if n <= 0 {
-                break;
-            }
-            let count = (n as usize).min(CHUNK_SIZE);
-            if let Some(slice) = tmp.get_mut(..count) {
-                env.get_byte_array_region(&jbuf, 0, slice)?;
-                out.extend(slice.iter().map(|&b| b as u8));
-            }
-            if out.len() as u64 >= cap {
-                break;
-            }
-        }
-
-        let _ = env.call_method(&stream, "close", "()V", &[]);
-        Ok(Some(IncomingFile { name, bytes: out }))
-    }
-
-    fn uri_display_name(env: &mut jni::JNIEnv<'_>, uri: &JObject<'_>) -> Option<String> {
-        let seg = env
-            .call_method(uri, "getLastPathSegment", "()Ljava/lang/String;", &[])
-            .ok()?
-            .l()
-            .ok()?;
-        if seg.is_null() {
-            return None;
-        }
-        let jstr = JString::from(seg);
-        let raw = env.get_string(&jstr).ok()?.to_string_lossy().into_owned();
-        let leaf = raw.rsplit('/').next().unwrap_or(&raw).trim();
-        if leaf.is_empty() {
-            None
+        let name = if name_obj.is_null() {
+            "Document".to_owned()
         } else {
-            Some(leaf.to_owned())
+            let jstr = JString::from(name_obj);
+            env.get_string(&jstr)?.to_string_lossy().into_owned()
+        };
+
+        let bytes_obj = env
+            .call_method(&activity, "takePendingBytes", "()[B", &[])?
+            .l()?;
+        if bytes_obj.is_null() {
+            return Ok(None);
         }
+        let jarr = JByteArray::from(bytes_obj);
+        let bytes = env.convert_byte_array(jarr)?;
+        Ok(Some(IncomingFile { name, bytes }))
     }
 
     fn read_system_prefs_inner() -> jni::errors::Result<SystemPrefs> {
@@ -279,7 +234,9 @@ mod imp {
 mod imp {
     use super::{IncomingFile, SystemPrefs};
 
-    pub fn read_launch_intent(_max_bytes: u64) -> Option<IncomingFile> {
+    pub fn open_file_picker() {}
+
+    pub fn poll_incoming_file() -> Option<IncomingFile> {
         None
     }
 
@@ -288,4 +245,4 @@ mod imp {
     }
 }
 
-pub use imp::{read_launch_intent, read_system_prefs};
+pub use imp::{open_file_picker, poll_incoming_file, read_system_prefs};

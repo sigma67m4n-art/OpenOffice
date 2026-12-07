@@ -53,7 +53,7 @@ jobs:
             mkdir -p screenshots
             adb install -r build/openoffice.apk
             adb logcat -c
-            adb shell am start -n "${{ steps.pkg.outputs.id }}/android.app.NativeActivity"
+            adb shell am start -n "${{ steps.pkg.outputs.id }}/io.github.openoffice.MainActivity"
             sleep 4
             adb exec-out screencap -p > screenshots/home.png
             if adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal"; then adb logcat -d | tail -n 120; exit 1; fi

@@ -10,7 +10,9 @@ pub const APP_NAME: &str = "OpenOffice";
 pub const HOME_TITLE: &str = "Recent";
 pub const HOME_EMPTY_TITLE: &str = "No files yet";
 pub const HOME_EMPTY_BODY: &str =
-    "Open a document from Files, Mail, or a chat app and choose Open with OpenOffice.";
+    "Open a document from this device, or choose Open with OpenOffice from another app.";
+pub const HOME_OPEN_FILE: &str = "Open file";
+pub const HOME_OPEN_SHORT: &str = "Open";
 pub const HOME_OPEN_SAMPLE: &str = "Open sample";
 
 pub const ACTION_BACK: &str = "Back";
