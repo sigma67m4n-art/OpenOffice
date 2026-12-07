@@ -50,18 +50,13 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
-            set -euo pipefail
             mkdir -p screenshots
             adb install -r build/openoffice.apk
             adb logcat -c
             adb shell am start -n "${{ steps.pkg.outputs.id }}/android.app.NativeActivity"
             sleep 4
             adb exec-out screencap -p > screenshots/home.png
-            if adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal"; then
-              echo "Crash detected in logcat" >&2
-              adb logcat -d | tail -n 120
-              exit 1
-            fi
+            if adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal"; then adb logcat -d | tail -n 120; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
