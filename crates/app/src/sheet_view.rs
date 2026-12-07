@@ -18,6 +18,9 @@ pub struct SheetViewState {
     pub active_sheet: usize,
     pub selected_cell: Option<(usize, usize)>,
     pub zoom: Spring,
+    pub scroll_offset: egui::Vec2,
+    pub scroll_vel: egui::Vec2,
+    was_dragging: bool,
 }
 
 impl Default for SheetViewState {
@@ -26,6 +29,9 @@ impl Default for SheetViewState {
             active_sheet: 0,
             selected_cell: None,
             zoom: Spring::smooth(1.0),
+            scroll_offset: egui::Vec2::ZERO,
+            scroll_vel: egui::Vec2::ZERO,
+            was_dragging: false,
         }
     }
 }
@@ -35,6 +41,9 @@ impl SheetViewState {
         self.active_sheet = 0;
         self.selected_cell = None;
         self.zoom.snap(1.0);
+        self.scroll_offset = egui::Vec2::ZERO;
+        self.scroll_vel = egui::Vec2::ZERO;
+        self.was_dragging = false;
     }
 }
 
@@ -128,6 +137,8 @@ pub fn show_bottom_bar(
                                         if sheet_tab(ui, &s.name, active, palette).clicked() {
                                             state.active_sheet = idx;
                                             state.selected_cell = None;
+                                            state.scroll_offset = egui::Vec2::ZERO;
+                                            state.scroll_vel = egui::Vec2::ZERO;
                                         }
                                     }
                                 });
@@ -212,9 +223,64 @@ pub fn show_grid(
     let cell_font_px = (TypeScale::SECONDARY * z).clamp(9.0, 28.0);
     let meta_font_px = (TypeScale::CAPTION * z).clamp(8.5, 22.0);
     let total_width: f32 = gutter_w + sheet.col_widths.iter().map(|w| w * z).sum::<f32>();
+    let total_height: f32 = hdr_h + sheet.rows.len() as f32 * row_h;
 
-    egui::ScrollArea::both()
+    let viewport = ui.available_rect_before_wrap();
+    let max_x = (total_width - viewport.width()).max(0.0);
+    let max_y = (total_height - viewport.height()).max(0.0);
+
+    // Kinetic momentum scrolling (1:1 drag + smooth exponential deceleration,
+    // interruptible on touch-down) while ignoring two-finger pinch gestures.
+    let (is_pinching, pointer_down, pointer_pos, pointer_delta, dt) = ui.ctx().input(|i| {
+        (
+            i.multi_touch().is_some(),
+            i.pointer.primary_down(),
+            i.pointer.interact_pos(),
+            i.pointer.delta(),
+            i.unstable_dt.clamp(1.0 / 120.0, 0.05),
+        )
+    });
+    let in_grid = pointer_pos.is_some_and(|p| viewport.contains(p));
+
+    if !is_pinching && pointer_down && in_grid {
+        if !state.was_dragging {
+            // Interrupt any active momentum immediately on finger down.
+            state.scroll_vel = egui::Vec2::ZERO;
+            state.was_dragging = true;
+        }
+        state.scroll_offset = vec2(
+            (state.scroll_offset.x - pointer_delta.x).clamp(0.0, max_x),
+            (state.scroll_offset.y - pointer_delta.y).clamp(0.0, max_y),
+        );
+        let inst_vel = pointer_delta / dt;
+        state.scroll_vel = state.scroll_vel * 0.55 + inst_vel * 0.45;
+    } else {
+        state.was_dragging = false;
+        if is_pinching {
+            state.scroll_vel = egui::Vec2::ZERO;
+        } else if state.scroll_vel.length() > 14.0 {
+            state.scroll_offset = vec2(
+                (state.scroll_offset.x - state.scroll_vel.x * dt).clamp(0.0, max_x),
+                (state.scroll_offset.y - state.scroll_vel.y * dt).clamp(0.0, max_y),
+            );
+            let decay = 0.93_f32.powf(dt * 60.0);
+            state.scroll_vel *= decay;
+            if state.scroll_offset.x <= 0.0 || state.scroll_offset.x >= max_x {
+                state.scroll_vel.x = 0.0;
+            }
+            if state.scroll_offset.y <= 0.0 || state.scroll_offset.y >= max_y {
+                state.scroll_vel.y = 0.0;
+            }
+            ui.ctx().request_repaint();
+        } else {
+            state.scroll_vel = egui::Vec2::ZERO;
+        }
+    }
+
+    let scroll_out = egui::ScrollArea::both()
         .id_salt(("sheet_grid", state.active_sheet))
+        .drag_to_scroll(false)
+        .scroll_offset(state.scroll_offset)
         .auto_shrink([false, false])
         .show(ui, |ui| {
             // Column header row (A, B, C, ...).
@@ -358,6 +424,10 @@ pub fn show_grid(
                 }
             }
         });
+    state.scroll_offset = vec2(
+        scroll_out.state.offset.x.clamp(0.0, max_x),
+        scroll_out.state.offset.y.clamp(0.0, max_y),
+    );
 }
 
 fn sheet_tab(ui: &mut egui::Ui, name: &str, active: bool, palette: Palette) -> egui::Response {
