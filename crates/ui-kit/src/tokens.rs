@@ -135,6 +135,36 @@ impl Palette {
         }
     }
 
+    /// Smoothly blends between light (`t = 0.0`) and dark (`t = 1.0`) palettes.
+    pub fn lerp(t: f32) -> Self {
+        let t = t.clamp(0.0, 1.0);
+        if t <= 0.001 {
+            return Self::light();
+        }
+        if t >= 0.999 {
+            return Self::dark();
+        }
+        let l = Self::light();
+        let d = Self::dark();
+        Palette {
+            dark: t >= 0.5,
+            desk: lerp_color(l.desk, d.desk, t),
+            surface: lerp_color(l.surface, d.surface, t),
+            surface_floating: lerp_color(l.surface_floating, d.surface_floating, t),
+            raised: lerp_color(l.raised, d.raised, t),
+            hairline: lerp_color(l.hairline, d.hairline, t),
+            text_primary: lerp_color(l.text_primary, d.text_primary, t),
+            text_secondary: lerp_color(l.text_secondary, d.text_secondary, t),
+            text_muted: lerp_color(l.text_muted, d.text_muted, t),
+            primary_btn_bg: lerp_color(l.primary_btn_bg, d.primary_btn_bg, t),
+            primary_btn_fg: lerp_color(l.primary_btn_fg, d.primary_btn_fg, t),
+            accent: lerp_color(l.accent, d.accent, t),
+            warning_bg: lerp_color(l.warning_bg, d.warning_bg, t),
+            warning_fg: lerp_color(l.warning_fg, d.warning_fg, t),
+            page_paper: lerp_color(l.page_paper, d.page_paper, t),
+        }
+    }
+
     /// Signature color for the folded-corner document glyph. Never used on chrome.
     pub fn family_color(self, family: Family) -> Color32 {
         if self.dark {
@@ -263,4 +293,18 @@ pub fn apply_theme(ctx: &egui::Context, dark: bool, font_scale: f32) -> Palette 
 
     ctx.set_style(style);
     palette
+}
+
+fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
+    let mix = |x: u8, y: u8| -> u8 {
+        (f32::from(x) + (f32::from(y) - f32::from(x)) * t)
+            .round()
+            .clamp(0.0, 255.0) as u8
+    };
+    Color32::from_rgba_unmultiplied(
+        mix(a.r(), b.r()),
+        mix(a.g(), b.g()),
+        mix(a.b(), b.b()),
+        mix(a.a(), b.a()),
+    )
 }

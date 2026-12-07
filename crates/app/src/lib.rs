@@ -30,6 +30,8 @@ pub struct OpenOfficeApp {
     chrome_visible: bool,
     chrome_spring: Spring,
     sheet_spring: Spring,
+    theme_spring: Spring,
+    view_spring: Spring,
     sheet_view: sheet_view::SheetViewState,
     pdf_view: pdf_view::PdfViewState,
     fonts_installed: bool,
@@ -53,6 +55,14 @@ impl OpenOfficeApp {
             chrome_visible: true,
             chrome_spring: Spring::smooth(1.0),
             sheet_spring: Spring::smooth(0.0),
+            theme_spring: Spring {
+                response: 0.28,
+                ..Spring::smooth(if prefs.dark_mode { 1.0 } else { 0.0 })
+            },
+            view_spring: Spring {
+                response: 0.30,
+                ..Spring::smooth(0.0)
+            },
             sheet_view: sheet_view::SheetViewState::default(),
             pdf_view: pdf_view::PdfViewState::default(),
             fonts_installed: false,
@@ -71,6 +81,7 @@ impl OpenOfficeApp {
 
     pub fn set_dark_mode(&mut self, dark: bool) {
         self.prefs.dark_mode = dark;
+        self.theme_spring.set_target(if dark { 1.0 } else { 0.0 });
         self.theme_initialized = false;
     }
 
@@ -92,6 +103,8 @@ impl OpenOfficeApp {
         self.chrome_visible = true;
         self.chrome_spring.set_target(1.0);
         self.sheet_spring.snap(0.0);
+        self.view_spring.snap(0.0);
+        self.view_spring.set_target(1.0);
         self.sheet_view.reset();
         self.pdf_view.reset();
     }
@@ -113,23 +126,25 @@ impl OpenOfficeApp {
         #[cfg(target_os = "android")]
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
 
-        let palette = if !self.theme_initialized {
-            self.theme_initialized = true;
-            ui_kit::apply_theme(ctx, self.prefs.dark_mode, self.prefs.font_scale)
-        } else {
-            Palette::for_mode(self.prefs.dark_mode)
-        };
-
         let dt = ctx.input(|i| i.unstable_dt).max(1.0 / 120.0);
         self.chrome_spring
             .set_target(if self.chrome_visible { 1.0 } else { 0.0 });
         self.sheet_spring
             .set_target(if self.show_info_sheet { 1.0 } else { 0.0 });
+        self.view_spring.set_target(1.0);
         let moving = self.chrome_spring.step(dt, self.prefs.reduced_motion)
-            | self.sheet_spring.step(dt, self.prefs.reduced_motion);
+            | self.sheet_spring.step(dt, self.prefs.reduced_motion)
+            | self.theme_spring.step(dt, self.prefs.reduced_motion)
+            | self.view_spring.step(dt, self.prefs.reduced_motion);
         if moving {
             ctx.request_repaint();
         }
+
+        if !self.theme_initialized {
+            self.theme_initialized = true;
+            ui_kit::apply_theme(ctx, self.prefs.dark_mode, self.prefs.font_scale);
+        }
+        let palette = Palette::lerp(self.theme_spring.value);
 
         if self.active.is_some() {
             self.show_viewer(ctx, palette);
@@ -157,8 +172,9 @@ impl OpenOfficeApp {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
+                                    let rot = self.theme_spring.value * std::f32::consts::PI;
                                     if widgets::icon_button(ui, palette, true, |p, c, col| {
-                                        icons::paint_theme_icon(p, c, palette.dark, col);
+                                        icons::paint_theme_icon(p, c, palette.dark, rot, col);
                                     })
                                     .clicked()
                                     {
@@ -190,16 +206,18 @@ impl OpenOfficeApp {
 
     fn show_empty_home(&mut self, ui: &mut egui::Ui, palette: Palette) {
         let avail = ui.available_size();
+        let enter_rise = (1.0 - self.view_spring.value).clamp(0.0, 1.0) * 10.0;
         ui.vertical_centered(|ui| {
-            // Optical center: slightly above true vertical midpoint.
-            ui.add_space((avail.y * 0.20).max(Spacing::XXL));
+            // Optical center: slightly above true vertical midpoint + calm entrance rise.
+            ui.add_space((avail.y * 0.20).max(Spacing::XXL) + enter_rise);
 
-            let (art_rect, _) = ui.allocate_exact_size(Vec2::new(104.0, 92.0), Sense::hover());
+            let (art_rect, _) = ui.allocate_exact_size(Vec2::new(88.0, 84.0), Sense::hover());
             icons::paint_empty_desk(
                 ui.painter(),
                 art_rect.center(),
                 palette.page_paper,
-                palette.text_muted,
+                palette.desk,
+                palette.hairline,
                 palette.accent,
             );
 
@@ -503,6 +521,8 @@ impl OpenOfficeApp {
         if go_back {
             self.active = None;
             self.show_info_sheet = false;
+            self.view_spring.snap(0.0);
+            self.view_spring.set_target(1.0);
         }
         if toggle_info {
             self.show_info_sheet = !self.show_info_sheet;

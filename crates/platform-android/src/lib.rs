@@ -96,7 +96,8 @@ mod imp {
             "Document".to_owned()
         } else {
             let jstr = JString::from(name_obj);
-            env.get_string(&jstr)?.to_string_lossy().into_owned()
+            let s = env.get_string(&jstr)?.to_string_lossy().into_owned();
+            s
         };
 
         let bytes_obj = env
