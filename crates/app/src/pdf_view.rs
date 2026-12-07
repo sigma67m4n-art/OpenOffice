@@ -84,6 +84,7 @@ pub fn show_bottom_bar(
     doc: &PdfDoc,
     state: &mut PdfViewState,
     reduced_motion: bool,
+    bottom_inset: f32,
     palette: Palette,
 ) {
     let page_count = doc.page_count();
@@ -107,52 +108,62 @@ pub fn show_bottom_bar(
     }
 
     egui::TopBottomPanel::bottom("pdf_nav_bar")
-        .exact_height(Spacing::TOP_BAR)
+        .show_separator_line(false)
         .frame(
             egui::Frame::NONE
-                .fill(palette.surface_floating)
-                .stroke(Stroke::new(1.0_f32, palette.hairline))
-                .inner_margin(Margin::symmetric(Spacing::MD as i8, 0)),
+                .fill(egui::Color32::TRANSPARENT)
+                .inner_margin(Margin {
+                    left: Spacing::LG as i8,
+                    right: Spacing::LG as i8,
+                    top: Spacing::SM as i8,
+                    bottom: (bottom_inset + Spacing::MD) as i8,
+                }),
         )
         .show(ctx, |ui| {
-            ui.horizontal_centered(|ui| {
-                if widgets::compact_button(ui, strings::ACTION_PREV, palette).clicked()
-                    && state.page > 0
-                {
-                    state.page -= 1;
-                }
+            ui.vertical_centered(|ui| {
+                egui::Frame::NONE
+                    .fill(palette.surface_floating)
+                    .stroke(Stroke::new(1.0_f32, palette.hairline))
+                    .corner_radius(CornerRadius::same(Radius::PILL as u8))
+                    .shadow(palette.floating_shadow())
+                    .inner_margin(Margin::symmetric(Spacing::SM as i8, Spacing::XS as i8))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            if widgets::pill_action(ui, "<", palette).clicked() && state.page > 0 {
+                                state.page -= 1;
+                            }
+                            ui.label(
+                                RichText::new(format!("{} / {}", state.page + 1, page_count))
+                                    .font(FontId::monospace(TypeScale::META))
+                                    .color(palette.text_primary),
+                            );
+                            if widgets::pill_action(ui, ">", palette).clicked()
+                                && state.page + 1 < page_count
+                            {
+                                state.page += 1;
+                            }
 
-                ui.add_space(Spacing::SM);
-                ui.label(
-                    RichText::new(format!("{} / {}", state.page + 1, page_count))
-                        .font(FontId::monospace(TypeScale::SECONDARY))
-                        .color(palette.text_primary),
-                );
-                ui.add_space(Spacing::SM);
-
-                if widgets::compact_button(ui, strings::ACTION_NEXT, palette).clicked()
-                    && state.page + 1 < page_count
-                {
-                    state.page += 1;
-                }
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if widgets::compact_button(ui, "+", palette).clicked() {
-                        state
-                            .zoom
-                            .set_target((state.zoom.target + 0.25).clamp(0.5, 3.0));
-                    }
-                    ui.label(
-                        RichText::new(format!("{}%", (state.zoom.value * 100.0).round() as i32))
-                            .font(FontId::monospace(TypeScale::META))
-                            .color(palette.text_secondary),
-                    );
-                    if widgets::compact_button(ui, "-", palette).clicked() {
-                        state
-                            .zoom
-                            .set_target((state.zoom.target - 0.25).clamp(0.5, 3.0));
-                    }
-                });
+                            ui.add_space(Spacing::SM);
+                            if widgets::pill_action(ui, "-", palette).clicked() {
+                                state
+                                    .zoom
+                                    .set_target((state.zoom.target - 0.25).clamp(0.5, 3.0));
+                            }
+                            ui.label(
+                                RichText::new(format!(
+                                    "{}%",
+                                    (state.zoom.value * 100.0).round() as i32
+                                ))
+                                .font(FontId::monospace(TypeScale::CAPTION))
+                                .color(palette.text_secondary),
+                            );
+                            if widgets::pill_action(ui, "+", palette).clicked() {
+                                state
+                                    .zoom
+                                    .set_target((state.zoom.target + 0.25).clamp(0.5, 3.0));
+                            }
+                        });
+                    });
             });
         });
 }

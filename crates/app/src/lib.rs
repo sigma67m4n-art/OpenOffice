@@ -1,10 +1,11 @@
-//! OpenOffice UI built with egui. Runs as an Android NativeActivity (`cdylib`)
-//! and as a desktop binary for fast iteration and CI snapshot tests.
+//! OpenOffice UI built with egui following Apple's layout, typography, and
+//! fluid motion principles. Runs as an Android NativeActivity (`cdylib`) and as
+//! a desktop test target.
 
 mod pdf_view;
 mod sheet_view;
 
-use eframe::egui::{self, CornerRadius, FontId, Margin, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self, pos2, CornerRadius, Margin, RichText, Sense, Stroke, Vec2};
 use engine::{BannerKind, DocumentView, InfoReason, OpenDocument};
 use extract::SectionLabel;
 use guard::Limits;
@@ -31,6 +32,7 @@ pub struct OpenOfficeApp {
     sheet_spring: Spring,
     sheet_view: sheet_view::SheetViewState,
     pdf_view: pdf_view::PdfViewState,
+    fonts_installed: bool,
     theme_initialized: bool,
 }
 
@@ -53,6 +55,7 @@ impl OpenOfficeApp {
             sheet_spring: Spring::smooth(0.0),
             sheet_view: sheet_view::SheetViewState::default(),
             pdf_view: pdf_view::PdfViewState::default(),
+            fonts_installed: false,
             theme_initialized: false,
         }
     }
@@ -94,6 +97,11 @@ impl OpenOfficeApp {
     }
 
     pub fn render(&mut self, ctx: &egui::Context) {
+        if !self.fonts_installed {
+            self.fonts_installed = true;
+            ui_kit::install_system_fonts(ctx);
+        }
+
         let palette = if !self.theme_initialized {
             self.theme_initialized = true;
             ui_kit::apply_theme(ctx, self.prefs.dark_mode, self.prefs.font_scale)
@@ -120,39 +128,40 @@ impl OpenOfficeApp {
     }
 
     fn show_home(&mut self, ctx: &egui::Context, palette: Palette) {
-        egui::TopBottomPanel::top("home_top")
-            .exact_height(Spacing::TOP_BAR)
-            .frame(
-                egui::Frame::NONE
-                    .fill(palette.surface)
-                    .stroke(Stroke::new(1.0_f32, palette.hairline))
-                    .inner_margin(Margin::symmetric(Spacing::LG as i8, 0)),
-            )
-            .show(ctx, |ui| {
-                ui.horizontal_centered(|ui| {
-                    ui.label(
-                        RichText::new(strings::HOME_TITLE)
-                            .size(TypeScale::TITLE)
-                            .color(palette.text_primary),
-                    );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if widgets::icon_button(ui, palette, |p, c, col| {
-                            icons::paint_theme_icon(p, c, palette.dark, col);
-                        })
-                        .clicked()
-                        {
-                            self.set_dark_mode(!self.prefs.dark_mode);
-                        }
-                    });
-                });
-            });
-
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(palette.desk))
             .show(ctx, |ui| {
+                // Safe-area top spacing + Apple Large Title header.
+                ui.add_space(self.prefs.top_inset + Spacing::LG);
+
+                egui::Frame::NONE
+                    .inner_margin(Margin::symmetric(Spacing::EDGE as i8, 0))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(strings::HOME_TITLE)
+                                    .font(TypeScale::large_title())
+                                    .color(palette.text_primary),
+                            );
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if widgets::icon_button(ui, palette, true, |p, c, col| {
+                                        icons::paint_theme_icon(p, c, palette.dark, col);
+                                    })
+                                    .clicked()
+                                    {
+                                        self.set_dark_mode(!self.prefs.dark_mode);
+                                    }
+                                },
+                            );
+                        });
+                    });
+
                 if self.recents.is_empty() {
                     self.show_empty_home(ui, palette);
                 } else {
+                    ui.add_space(Spacing::LG);
                     self.show_recent_list(ui, palette);
                 }
             });
@@ -161,9 +170,10 @@ impl OpenOfficeApp {
     fn show_empty_home(&mut self, ui: &mut egui::Ui, palette: Palette) {
         let avail = ui.available_size();
         ui.vertical_centered(|ui| {
-            ui.add_space((avail.y * 0.22).max(Spacing::XXL));
+            // Optical center: slightly above true vertical midpoint.
+            ui.add_space((avail.y * 0.20).max(Spacing::XXL));
 
-            let (art_rect, _) = ui.allocate_exact_size(Vec2::new(96.0, 84.0), Sense::hover());
+            let (art_rect, _) = ui.allocate_exact_size(Vec2::new(104.0, 92.0), Sense::hover());
             icons::paint_empty_desk(
                 ui.painter(),
                 art_rect.center(),
@@ -175,91 +185,115 @@ impl OpenOfficeApp {
             ui.add_space(Spacing::XL);
             ui.label(
                 RichText::new(strings::HOME_EMPTY_TITLE)
-                    .size(TypeScale::TITLE)
+                    .font(TypeScale::title())
                     .color(palette.text_primary),
             );
             ui.add_space(Spacing::SM);
 
-            let max_w = (avail.x - Spacing::XXL * 2.0).clamp(200.0, 340.0);
+            let max_w = (avail.x - Spacing::XXL * 2.0).clamp(220.0, 320.0);
             ui.allocate_ui(Vec2::new(max_w, 0.0), |ui| {
                 ui.label(
                     RichText::new(strings::HOME_EMPTY_BODY)
-                        .size(TypeScale::SECONDARY)
+                        .font(TypeScale::secondary())
+                        .line_height(Some(21.0))
                         .color(palette.text_secondary),
                 );
             });
 
-            ui.add_space(Spacing::XL);
+            ui.add_space(Spacing::XL + Spacing::XS);
             if widgets::button(ui, strings::HOME_OPEN_SAMPLE, true, palette).clicked() {
                 self.open_bytes("Welcome.txt".to_owned(), SAMPLE_WELCOME.as_bytes().to_vec());
             }
         });
     }
 
+    /// iOS Inset Grouped List: one continuous rounded surface with inset
+    /// hairline dividers aligned to the text column and right disclosure chevrons.
     fn show_recent_list(&mut self, ui: &mut egui::Ui, palette: Palette) {
         let mut clicked: Option<(String, Vec<u8>)> = None;
 
         egui::ScrollArea::vertical().show(ui, |ui| {
             egui::Frame::NONE
-                .inner_margin(Margin::symmetric(Spacing::LG as i8, Spacing::LG as i8))
+                .inner_margin(Margin {
+                    left: Spacing::EDGE as i8,
+                    right: Spacing::EDGE as i8,
+                    top: Spacing::XS as i8,
+                    bottom: (self.prefs.bottom_inset + Spacing::XL) as i8,
+                })
                 .show(ui, |ui| {
-                    for entry in &self.recents {
-                        let (rect, resp) = ui.allocate_exact_size(
-                            Vec2::new(ui.available_width(), 60.0),
-                            Sense::click(),
-                        );
-                        let pressed = resp.is_pointer_button_down_on();
-                        let fill = if pressed {
-                            palette.raised
-                        } else {
-                            palette.surface
-                        };
-                        ui.painter().rect(
-                            rect,
-                            CornerRadius::same(Radius::CONTROL as u8),
-                            fill,
-                            Stroke::new(1.0_f32, palette.hairline),
-                            egui::StrokeKind::Inside,
-                        );
+                    egui::Frame::NONE
+                        .fill(palette.surface)
+                        .corner_radius(CornerRadius::same(Radius::CARD as u8))
+                        .shadow(palette.paper_shadow())
+                        .show(ui, |ui| {
+                            let count = self.recents.len();
+                            for (idx, entry) in self.recents.iter().enumerate() {
+                                let (rect, resp) = ui.allocate_exact_size(
+                                    Vec2::new(ui.available_width(), 68.0),
+                                    Sense::click(),
+                                );
+                                if resp.is_pointer_button_down_on() {
+                                    ui.painter().rect_filled(
+                                        rect,
+                                        CornerRadius::same(Radius::CONTROL as u8),
+                                        palette.raised,
+                                    );
+                                }
 
-                        let icon_rect = egui::Rect::from_center_size(
-                            egui::pos2(rect.left() + 26.0, rect.center().y),
-                            Vec2::new(22.0, 28.0),
-                        );
-                        icons::paint_folded_page(
-                            ui.painter(),
-                            icon_rect,
-                            palette.family_color(entry.kind.family()),
-                            palette.page_paper,
-                            palette.text_muted,
-                        );
+                                let icon_rect = egui::Rect::from_center_size(
+                                    pos2(rect.left() + 30.0, rect.center().y),
+                                    Vec2::new(26.0, 34.0),
+                                );
+                                icons::paint_folded_page(
+                                    ui.painter(),
+                                    icon_rect,
+                                    palette.family_color(entry.kind.family()),
+                                    palette.page_paper,
+                                    palette.text_muted,
+                                );
 
-                        let text_x = rect.left() + 50.0;
-                        ui.painter().text(
-                            egui::pos2(text_x, rect.center().y - 9.0),
-                            egui::Align2::LEFT_CENTER,
-                            &entry.name,
-                            FontId::proportional(TypeScale::BODY),
-                            palette.text_primary,
-                        );
-                        let meta = format!(
-                            "{}  {}",
-                            entry.kind.label(),
-                            strings::format_bytes(entry.size_bytes)
-                        );
-                        ui.painter().text(
-                            egui::pos2(text_x, rect.center().y + 10.0),
-                            egui::Align2::LEFT_CENTER,
-                            meta,
-                            FontId::monospace(TypeScale::META),
-                            palette.text_muted,
-                        );
+                                let text_x = rect.left() + 58.0;
+                                ui.painter().text(
+                                    pos2(text_x, rect.center().y - 10.0),
+                                    egui::Align2::LEFT_CENTER,
+                                    &entry.name,
+                                    TypeScale::body_medium(),
+                                    palette.text_primary,
+                                );
+                                let meta = format!(
+                                    "{} · {}",
+                                    entry.kind.label(),
+                                    strings::format_bytes(entry.size_bytes)
+                                );
+                                ui.painter().text(
+                                    pos2(text_x, rect.center().y + 11.0),
+                                    egui::Align2::LEFT_CENTER,
+                                    meta,
+                                    TypeScale::mono_meta(),
+                                    palette.text_muted,
+                                );
 
-                        if resp.clicked() {
-                            clicked = Some((entry.name.clone(), entry.bytes.clone()));
-                        }
-                        ui.add_space(Spacing::SM);
-                    }
+                                icons::paint_chevron_right(
+                                    ui.painter(),
+                                    pos2(rect.right() - 18.0, rect.center().y),
+                                    palette.text_muted,
+                                );
+
+                                if idx + 1 < count {
+                                    ui.painter().line_segment(
+                                        [
+                                            pos2(text_x, rect.bottom()),
+                                            pos2(rect.right(), rect.bottom()),
+                                        ],
+                                        Stroke::new(1.0_f32, palette.hairline),
+                                    );
+                                }
+
+                                if resp.clicked() {
+                                    clicked = Some((entry.name.clone(), entry.bytes.clone()));
+                                }
+                            }
+                        });
                 });
         });
 
@@ -283,22 +317,28 @@ impl OpenOfficeApp {
         if self.chrome_spring.value > 0.02 {
             let alpha = self.chrome_spring.value.clamp(0.0, 1.0);
             egui::TopBottomPanel::top("viewer_top")
-                .exact_height(Spacing::TOP_BAR)
+                .show_separator_line(false)
                 .frame(
                     egui::Frame::NONE
                         .fill(palette.surface_floating.gamma_multiply(alpha))
                         .stroke(Stroke::new(1.0_f32, palette.hairline.gamma_multiply(alpha)))
-                        .inner_margin(Margin::symmetric(Spacing::SM as i8, 0)),
+                        .inner_margin(Margin {
+                            left: Spacing::MD as i8,
+                            right: Spacing::MD as i8,
+                            top: (self.prefs.top_inset + Spacing::XS) as i8,
+                            bottom: Spacing::XS as i8,
+                        }),
                 )
                 .show(ctx, |ui| {
+                    ui.set_min_height(Spacing::TOP_BAR);
                     ui.horizontal_centered(|ui| {
-                        if widgets::icon_button(ui, palette, icons::paint_back_arrow).clicked() {
+                        if widgets::back_button(ui, strings::HOME_TITLE, palette).clicked() {
                             go_back = true;
                         }
-                        ui.add_space(Spacing::XS);
+                        ui.add_space(Spacing::SM);
 
                         let (glyph_rect, _) =
-                            ui.allocate_exact_size(Vec2::new(18.0, 22.0), Sense::hover());
+                            ui.allocate_exact_size(Vec2::new(18.0, 23.0), Sense::hover());
                         icons::paint_folded_page(
                             ui.painter(),
                             glyph_rect,
@@ -310,12 +350,14 @@ impl OpenOfficeApp {
 
                         ui.label(
                             RichText::new(&doc_name)
-                                .size(TypeScale::BODY)
+                                .font(TypeScale::nav_title())
                                 .color(palette.text_primary),
                         );
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if widgets::icon_button(ui, palette, icons::paint_info_icon).clicked() {
+                            if widgets::icon_button(ui, palette, false, icons::paint_info_icon)
+                                .clicked()
+                            {
                                 toggle_info = true;
                             }
                         });
@@ -325,17 +367,29 @@ impl OpenOfficeApp {
 
         if self.sheet_spring.value > 0.02 {
             egui::TopBottomPanel::bottom("info_sheet")
+                .show_separator_line(false)
                 .frame(
                     egui::Frame::NONE
                         .fill(palette.surface)
                         .stroke(Stroke::new(1.0_f32, palette.hairline))
-                        .inner_margin(Margin::same(Spacing::LG as i8)),
+                        .corner_radius(CornerRadius {
+                            nw: Radius::CARD as u8,
+                            ne: Radius::CARD as u8,
+                            sw: 0,
+                            se: 0,
+                        })
+                        .inner_margin(Margin {
+                            left: Spacing::EDGE as i8,
+                            right: Spacing::EDGE as i8,
+                            top: Spacing::LG as i8,
+                            bottom: (self.prefs.bottom_inset + Spacing::LG) as i8,
+                        }),
                 )
                 .show(ctx, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(
                             RichText::new(strings::ACTION_INFO)
-                                .size(TypeScale::TITLE)
+                                .font(TypeScale::title())
                                 .color(palette.text_primary),
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -346,18 +400,25 @@ impl OpenOfficeApp {
                         });
                     });
                     ui.add_space(Spacing::MD);
-                    widgets::meta_row(ui, strings::META_FORMAT, doc_kind.label(), palette);
+                    widgets::meta_row(ui, strings::META_FORMAT, doc_kind.label(), true, palette);
                     widgets::meta_row(
                         ui,
                         strings::META_SIZE,
                         &strings::format_bytes(doc_size),
+                        false,
                         palette,
                     );
                 });
         } else if let Some(doc) = self.active.as_ref() {
             match &doc.view {
                 DocumentView::Spreadsheet { workbook, .. } => {
-                    sheet_view::show_bottom_bar(ctx, workbook, &mut self.sheet_view, palette);
+                    sheet_view::show_bottom_bar(
+                        ctx,
+                        workbook,
+                        &mut self.sheet_view,
+                        self.prefs.bottom_inset,
+                        palette,
+                    );
                 }
                 DocumentView::Pdf { doc: pdf_doc } => {
                     pdf_view::show_bottom_bar(
@@ -365,6 +426,7 @@ impl OpenOfficeApp {
                         pdf_doc,
                         &mut self.pdf_view,
                         self.prefs.reduced_motion,
+                        self.prefs.bottom_inset,
                         palette,
                     );
                 }
@@ -390,7 +452,13 @@ impl OpenOfficeApp {
                             pdf_view::show_page(ctx, ui, pdf_doc, &mut self.pdf_view, palette);
                         }
                         DocumentView::Text { sections, banner } => {
-                            show_text_document(ui, sections, *banner, palette);
+                            show_text_document(
+                                ui,
+                                sections,
+                                *banner,
+                                self.prefs.bottom_inset,
+                                palette,
+                            );
                         }
                         DocumentView::Encrypted => {
                             show_encrypted_screen(ui, doc, palette);
@@ -426,19 +494,20 @@ fn show_text_document(
     ui: &mut egui::Ui,
     sections: &[extract::Section],
     banner: Option<BannerKind>,
+    bottom_inset: f32,
     palette: Palette,
 ) {
     egui::ScrollArea::vertical().show(ui, |ui| {
         let avail_w = ui.available_width();
-        let page_w = (avail_w - Spacing::LG * 2.0).clamp(200.0, 720.0);
-        let side = ((avail_w - page_w) * 0.5).max(Spacing::SM);
+        let page_w = (avail_w - Spacing::EDGE * 2.0).clamp(200.0, 720.0);
+        let side = ((avail_w - page_w) * 0.5).max(Spacing::MD);
 
         egui::Frame::NONE
             .inner_margin(Margin {
                 left: side as i8,
                 right: side as i8,
                 top: Spacing::LG as i8,
-                bottom: Spacing::XXL as i8,
+                bottom: (bottom_inset + Spacing::XXL) as i8,
             })
             .show(ui, |ui| {
                 ui.set_width(page_w);
@@ -461,7 +530,7 @@ fn show_text_document(
                     egui::Frame::NONE
                         .fill(palette.page_paper)
                         .stroke(Stroke::new(1.0_f32, palette.hairline))
-                        .corner_radius(CornerRadius::same(Radius::CONTROL as u8))
+                        .corner_radius(CornerRadius::same(Radius::CARD as u8))
                         .shadow(palette.paper_shadow())
                         .inner_margin(Margin::same(Spacing::XL as i8))
                         .show(ui, |ui| {
@@ -471,7 +540,7 @@ fn show_text_document(
                                 SectionLabel::Sheet(n) => {
                                     ui.label(
                                         RichText::new(strings::sheet_label(n))
-                                            .size(TypeScale::META)
+                                            .font(TypeScale::mono_meta())
                                             .color(palette.text_muted),
                                     );
                                     ui.add_space(Spacing::SM);
@@ -479,7 +548,7 @@ fn show_text_document(
                                 SectionLabel::Slide(n) => {
                                     ui.label(
                                         RichText::new(strings::slide_label(n))
-                                            .size(TypeScale::META)
+                                            .font(TypeScale::mono_meta())
                                             .color(palette.text_muted),
                                     );
                                     ui.add_space(Spacing::SM);
@@ -487,7 +556,8 @@ fn show_text_document(
                             }
                             ui.label(
                                 RichText::new(&section.text)
-                                    .size(TypeScale::BODY)
+                                    .font(TypeScale::body())
+                                    .line_height(Some(24.0))
                                     .color(palette.text_primary),
                             );
                         });
@@ -540,8 +610,8 @@ fn show_card_screen(
 ) -> bool {
     let mut show_text = false;
     let avail_w = ui.available_width();
-    let card_w = (avail_w - Spacing::LG * 2.0).clamp(220.0, 420.0);
-    let side = ((avail_w - card_w) * 0.5).max(Spacing::SM);
+    let card_w = (avail_w - Spacing::EDGE * 2.0).clamp(220.0, 420.0);
+    let side = ((avail_w - card_w) * 0.5).max(Spacing::MD);
 
     egui::Frame::NONE
         .inner_margin(Margin {
@@ -560,27 +630,29 @@ fn show_card_screen(
                 .show(ui, |ui| {
                     ui.set_width((card_w - Spacing::XL * 2.0).max(160.0));
                     if locked {
-                        let (r, _) = ui.allocate_exact_size(Vec2::new(24.0, 24.0), Sense::hover());
+                        let (r, _) = ui.allocate_exact_size(Vec2::new(26.0, 26.0), Sense::hover());
                         icons::paint_lock_icon(ui.painter(), r.center(), palette.text_secondary);
                         ui.add_space(Spacing::MD);
                     }
                     ui.label(
                         RichText::new(title)
-                            .size(TypeScale::TITLE)
+                            .font(TypeScale::title())
                             .color(palette.text_primary),
                     );
                     ui.add_space(Spacing::SM);
                     ui.label(
                         RichText::new(body)
-                            .size(TypeScale::SECONDARY)
+                            .font(TypeScale::secondary())
+                            .line_height(Some(21.0))
                             .color(palette.text_secondary),
                     );
                     ui.add_space(Spacing::LG);
-                    widgets::meta_row(ui, strings::META_FORMAT, doc.kind.label(), palette);
+                    widgets::meta_row(ui, strings::META_FORMAT, doc.kind.label(), true, palette);
                     widgets::meta_row(
                         ui,
                         strings::META_SIZE,
                         &strings::format_bytes(doc.size_bytes),
+                        false,
                         palette,
                     );
 

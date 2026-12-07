@@ -13,6 +13,8 @@ pub struct SystemPrefs {
     pub dark_mode: bool,
     pub reduced_motion: bool,
     pub font_scale: f32,
+    pub top_inset: f32,
+    pub bottom_inset: f32,
 }
 
 impl Default for SystemPrefs {
@@ -21,6 +23,8 @@ impl Default for SystemPrefs {
             dark_mode: false,
             reduced_motion: false,
             font_scale: 1.0,
+            top_inset: 0.0,
+            bottom_inset: 0.0,
         }
     }
 }
@@ -199,11 +203,75 @@ mod imp {
             )?
             .f()?;
 
+        let metrics = env
+            .call_method(
+                &resources,
+                "getDisplayMetrics",
+                "()Landroid/util/DisplayMetrics;",
+                &[],
+            )?
+            .l()?;
+        let density = env
+            .get_field(&metrics, "density", "F")?
+            .f()?
+            .clamp(1.0, 5.0);
+
+        let top_inset = system_dimen_dp(&mut env, &resources, "status_bar_height", density)
+            .unwrap_or(36.0)
+            .clamp(24.0, 64.0);
+        let bottom_inset = system_dimen_dp(&mut env, &resources, "navigation_bar_height", density)
+            .unwrap_or(24.0)
+            .clamp(16.0, 56.0);
+
         Ok(SystemPrefs {
             dark_mode,
             reduced_motion: anim_scale <= 0.0,
             font_scale,
+            top_inset,
+            bottom_inset,
         })
+    }
+
+    fn system_dimen_dp(
+        env: &mut jni::JNIEnv<'_>,
+        resources: &JObject<'_>,
+        name: &str,
+        density: f32,
+    ) -> Option<f32> {
+        let jname = env.new_string(name).ok()?;
+        let jtype = env.new_string("dimen").ok()?;
+        let jpkg = env.new_string("android").ok()?;
+        let id = env
+            .call_method(
+                resources,
+                "getIdentifier",
+                "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I",
+                &[
+                    JValue::Object(&jname),
+                    JValue::Object(&jtype),
+                    JValue::Object(&jpkg),
+                ],
+            )
+            .ok()?
+            .i()
+            .ok()?;
+        if id <= 0 {
+            return None;
+        }
+        let px = env
+            .call_method(
+                resources,
+                "getDimensionPixelSize",
+                "(I)I",
+                &[JValue::Int(id)],
+            )
+            .ok()?
+            .i()
+            .ok()?;
+        if px <= 0 {
+            return None;
+        }
+        Some(px as f32 / density)
     }
 }
 

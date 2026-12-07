@@ -29,6 +29,7 @@ pub fn show_bottom_bar(
     ctx: &egui::Context,
     workbook: &Workbook,
     state: &mut SheetViewState,
+    bottom_inset: f32,
     palette: Palette,
 ) {
     if state.active_sheet >= workbook.sheets.len() {
@@ -43,11 +44,17 @@ pub fn show_bottom_bar(
     }
 
     egui::TopBottomPanel::bottom("sheet_bottom_bar")
+        .show_separator_line(false)
         .frame(
             egui::Frame::NONE
-                .fill(palette.surface)
+                .fill(palette.surface_floating)
                 .stroke(Stroke::new(1.0_f32, palette.hairline))
-                .inner_margin(Margin::symmetric(Spacing::MD as i8, Spacing::SM as i8)),
+                .inner_margin(Margin {
+                    left: Spacing::LG as i8,
+                    right: Spacing::LG as i8,
+                    top: Spacing::SM as i8,
+                    bottom: (bottom_inset + Spacing::SM) as i8,
+                }),
         )
         .show(ctx, |ui| {
             if let Some((r, c)) = state.selected_cell {

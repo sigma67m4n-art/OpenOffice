@@ -11,13 +11,19 @@ fn phone_size() -> egui::Vec2 {
     egui::vec2(412.0, 892.0)
 }
 
-#[test]
-fn home_empty_light_renders_cleanly() {
-    let mut app = OpenOfficeApp::new(SystemPrefs {
-        dark_mode: false,
+fn phone_prefs(dark_mode: bool) -> SystemPrefs {
+    SystemPrefs {
+        dark_mode,
         reduced_motion: true,
         font_scale: 1.0,
-    });
+        top_inset: 36.0,
+        bottom_inset: 24.0,
+    }
+}
+
+#[test]
+fn home_empty_light_renders_cleanly() {
+    let mut app = OpenOfficeApp::new(phone_prefs(false));
     let mut harness = Harness::builder()
         .with_size(phone_size())
         .build(move |ctx| app.render(ctx));
@@ -26,11 +32,7 @@ fn home_empty_light_renders_cleanly() {
 
 #[test]
 fn home_empty_dark_renders_cleanly() {
-    let mut app = OpenOfficeApp::new(SystemPrefs {
-        dark_mode: true,
-        reduced_motion: true,
-        font_scale: 1.0,
-    });
+    let mut app = OpenOfficeApp::new(phone_prefs(true));
     let mut harness = Harness::builder()
         .with_size(phone_size())
         .build(move |ctx| app.render(ctx));
@@ -39,11 +41,7 @@ fn home_empty_dark_renders_cleanly() {
 
 #[test]
 fn viewer_text_and_fallback_render_cleanly() {
-    let mut app = OpenOfficeApp::new(SystemPrefs {
-        dark_mode: false,
-        reduced_motion: true,
-        font_scale: 1.0,
-    });
+    let mut app = OpenOfficeApp::new(phone_prefs(false));
     app.open_bytes(
         "Report.txt".into(),
         b"Quarterly summary\n\nAll systems steady.".to_vec(),
@@ -56,11 +54,7 @@ fn viewer_text_and_fallback_render_cleanly() {
 
 #[test]
 fn viewer_unrecognized_shows_info_card() {
-    let mut app = OpenOfficeApp::new(SystemPrefs {
-        dark_mode: true,
-        reduced_motion: true,
-        font_scale: 1.0,
-    });
+    let mut app = OpenOfficeApp::new(phone_prefs(true));
     app.open_bytes("mystery.bin".into(), vec![0, 1, 2, 3, 0, 255, 128, 0]);
     let mut harness = Harness::builder()
         .with_size(phone_size())
@@ -70,11 +64,7 @@ fn viewer_unrecognized_shows_info_card() {
 
 #[test]
 fn viewer_spreadsheet_grid_renders_cleanly() {
-    let mut app = OpenOfficeApp::new(SystemPrefs {
-        dark_mode: false,
-        reduced_motion: true,
-        font_scale: 1.0,
-    });
+    let mut app = OpenOfficeApp::new(phone_prefs(false));
     app.open_bytes(
         "budget.csv".into(),
         b"Item,Qty,Price\nNotebook,12,4.50\nPen,40,1.25\n".to_vec(),
@@ -98,11 +88,7 @@ xref\n0 4\n\
 0000000115 00000 n \n\
 trailer << /Size 4 /Root 1 0 R >>\n\
 startxref\n184\n%%EOF\n";
-    let mut app = OpenOfficeApp::new(SystemPrefs {
-        dark_mode: true,
-        reduced_motion: true,
-        font_scale: 1.0,
-    });
+    let mut app = OpenOfficeApp::new(phone_prefs(true));
     app.open_bytes("sample.pdf".into(), pdf.to_vec());
     let mut harness = Harness::builder()
         .with_size(phone_size())

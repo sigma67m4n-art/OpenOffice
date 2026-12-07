@@ -153,9 +153,9 @@ startxref\n184\n%%EOF\n";
 
     #[test]
     fn invalid_bytes_return_error_never_panic() {
-        assert_eq!(
+        assert!(matches!(
             PdfDoc::open(Arc::new(b"%PDF-broken".to_vec())),
             Err(PdfError::Invalid)
-        );
+        ));
     }
 }

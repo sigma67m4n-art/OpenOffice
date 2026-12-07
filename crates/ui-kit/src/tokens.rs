@@ -1,7 +1,10 @@
-//! Color, spacing, radius, and type tokens on a 4 px grid.
+//! Color, spacing, radius, and type tokens on a 4 px grid, following Apple's
+//! grouped surface hierarchy and optical typography scale.
 
 use egui::{Color32, CornerRadius, FontFamily, FontId, Shadow, Stroke, Style, TextStyle, Visuals};
 use sniff::Family;
+
+use crate::fonts::{medium_family, semibold_family};
 
 pub struct Spacing;
 impl Spacing {
@@ -9,26 +12,59 @@ impl Spacing {
     pub const SM: f32 = 8.0;
     pub const MD: f32 = 12.0;
     pub const LG: f32 = 16.0;
+    pub const EDGE: f32 = 20.0;
     pub const XL: f32 = 24.0;
     pub const XXL: f32 = 32.0;
     pub const TOUCH_ROW: f32 = 44.0;
-    pub const TOP_BAR: f32 = 56.0;
+    pub const TOP_BAR: f32 = 52.0;
 }
 
 pub struct Radius;
 impl Radius {
-    pub const TAG: f32 = 6.0;
-    pub const CONTROL: f32 = 10.0;
+    pub const TAG: f32 = 8.0;
+    pub const CONTROL: f32 = 12.0;
+    pub const BUTTON: f32 = 14.0;
     pub const CARD: f32 = 16.0;
+    pub const PILL: f32 = 24.0;
 }
 
 pub struct TypeScale;
 impl TypeScale {
-    pub const META: f32 = 12.0;
+    pub const CAPTION: f32 = 12.0;
+    pub const META: f32 = 13.0;
     pub const SECONDARY: f32 = 14.0;
-    pub const BODY: f32 = 15.0;
-    pub const TITLE: f32 = 18.0;
-    pub const DISPLAY: f32 = 28.0;
+    pub const BODY: f32 = 16.0;
+    pub const NAV_TITLE: f32 = 17.0;
+    pub const TITLE: f32 = 22.0;
+    pub const LARGE_TITLE: f32 = 34.0;
+
+    pub fn large_title() -> FontId {
+        FontId::new(Self::LARGE_TITLE, semibold_family())
+    }
+
+    pub fn title() -> FontId {
+        FontId::new(Self::TITLE, semibold_family())
+    }
+
+    pub fn nav_title() -> FontId {
+        FontId::new(Self::NAV_TITLE, medium_family())
+    }
+
+    pub fn body_medium() -> FontId {
+        FontId::new(Self::BODY, medium_family())
+    }
+
+    pub fn body() -> FontId {
+        FontId::new(Self::BODY, FontFamily::Proportional)
+    }
+
+    pub fn secondary() -> FontId {
+        FontId::new(Self::SECONDARY, FontFamily::Proportional)
+    }
+
+    pub fn mono_meta() -> FontId {
+        FontId::new(Self::META, FontFamily::Monospace)
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -53,18 +89,18 @@ impl Palette {
     pub fn light() -> Self {
         Palette {
             dark: false,
-            desk: Color32::from_rgb(0xF4, 0xF4, 0xF5),
+            desk: Color32::from_rgb(0xF2, 0xF2, 0xF7),
             surface: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            surface_floating: Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, 240),
-            raised: Color32::from_rgb(0xEF, 0xEF, 0xF1),
-            hairline: Color32::from_rgba_unmultiplied(0x17, 0x17, 0x17, 20),
-            text_primary: Color32::from_rgb(0x17, 0x17, 0x17),
-            text_secondary: Color32::from_rgb(0x52, 0x52, 0x52),
-            text_muted: Color32::from_rgb(0x73, 0x73, 0x73),
-            accent: Color32::from_rgb(0x1F, 0x5F, 0xBF),
+            surface_floating: Color32::from_rgba_unmultiplied(0xF9, 0xF9, 0xFB, 242),
+            raised: Color32::from_rgb(0xE5, 0xE5, 0xEA),
+            hairline: Color32::from_rgba_unmultiplied(0x3C, 0x3C, 0x43, 30),
+            text_primary: Color32::from_rgb(0x1C, 0x1C, 0x1E),
+            text_secondary: Color32::from_rgb(0x63, 0x63, 0x66),
+            text_muted: Color32::from_rgb(0x8E, 0x8E, 0x93),
+            accent: Color32::from_rgb(0x00, 0x7A, 0xFF),
             on_accent: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            warning_bg: Color32::from_rgb(0xFE, 0xF9, 0xE7),
-            warning_fg: Color32::from_rgb(0x7C, 0x4D, 0x08),
+            warning_bg: Color32::from_rgb(0xFF, 0xF8, 0xE6),
+            warning_fg: Color32::from_rgb(0x8A, 0x56, 0x00),
             page_paper: Color32::from_rgb(0xFF, 0xFF, 0xFF),
         }
     }
@@ -72,19 +108,19 @@ impl Palette {
     pub fn dark() -> Self {
         Palette {
             dark: true,
-            desk: Color32::from_rgb(0x14, 0x14, 0x15),
-            surface: Color32::from_rgb(0x19, 0x19, 0x1B),
-            surface_floating: Color32::from_rgba_unmultiplied(0x19, 0x19, 0x1B, 240),
-            raised: Color32::from_rgb(0x23, 0x23, 0x25),
-            hairline: Color32::from_rgba_unmultiplied(0xED, 0xED, 0xED, 20),
-            text_primary: Color32::from_rgb(0xED, 0xED, 0xED),
-            text_secondary: Color32::from_rgb(0xA1, 0xA1, 0xA6),
-            text_muted: Color32::from_rgb(0x85, 0x85, 0x8B),
-            accent: Color32::from_rgb(0x6E, 0xA0, 0xFF),
-            on_accent: Color32::from_rgb(0x0F, 0x0F, 0x10),
-            warning_bg: Color32::from_rgb(0x26, 0x21, 0x16),
-            warning_fg: Color32::from_rgb(0xE8, 0xC5, 0x7A),
-            page_paper: Color32::from_rgb(0x1E, 0x1E, 0x20),
+            desk: Color32::from_rgb(0x00, 0x00, 0x00),
+            surface: Color32::from_rgb(0x1C, 0x1C, 0x1E),
+            surface_floating: Color32::from_rgba_unmultiplied(0x1C, 0x1C, 0x1E, 242),
+            raised: Color32::from_rgb(0x2C, 0x2C, 0x2E),
+            hairline: Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, 24),
+            text_primary: Color32::from_rgb(0xF5, 0xF5, 0xF7),
+            text_secondary: Color32::from_rgb(0xAE, 0xAE, 0xB2),
+            text_muted: Color32::from_rgb(0x8E, 0x8E, 0x93),
+            accent: Color32::from_rgb(0x0A, 0x84, 0xFF),
+            on_accent: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            warning_bg: Color32::from_rgb(0x2B, 0x24, 0x14),
+            warning_fg: Color32::from_rgb(0xF5, 0xC9, 0x6E),
+            page_paper: Color32::from_rgb(0x1C, 0x1C, 0x1E),
         }
     }
 
@@ -100,18 +136,18 @@ impl Palette {
     pub fn family_color(self, family: Family) -> Color32 {
         if self.dark {
             match family {
-                Family::Document => Color32::from_rgb(0x60, 0xA5, 0xFA),
-                Family::Spreadsheet => Color32::from_rgb(0x4A, 0xDE, 0x80),
-                Family::Presentation => Color32::from_rgb(0xFB, 0x92, 0x3C),
-                Family::Pdf => Color32::from_rgb(0xF8, 0x71, 0x71),
+                Family::Document => Color32::from_rgb(0x40, 0x9C, 0xFF),
+                Family::Spreadsheet => Color32::from_rgb(0x30, 0xD1, 0x58),
+                Family::Presentation => Color32::from_rgb(0xFF, 0x9F, 0x0A),
+                Family::Pdf => Color32::from_rgb(0xFF, 0x45, 0x3A),
                 Family::Text | Family::Other => self.text_muted,
             }
         } else {
             match family {
-                Family::Document => Color32::from_rgb(0x25, 0x63, 0xEB),
-                Family::Spreadsheet => Color32::from_rgb(0x16, 0xA3, 0x4A),
-                Family::Presentation => Color32::from_rgb(0xEA, 0x58, 0x0C),
-                Family::Pdf => Color32::from_rgb(0xDC, 0x26, 0x26),
+                Family::Document => Color32::from_rgb(0x00, 0x7A, 0xFF),
+                Family::Spreadsheet => Color32::from_rgb(0x24, 0x8A, 0x3D),
+                Family::Presentation => Color32::from_rgb(0xE0, 0x62, 0x00),
+                Family::Pdf => Color32::from_rgb(0xD7, 0x00, 0x15),
                 Family::Text | Family::Other => self.text_muted,
             }
         }
@@ -122,10 +158,28 @@ impl Palette {
             Shadow::NONE
         } else {
             Shadow {
-                offset: [0, 4],
-                blur: 16,
+                offset: [0, 3],
+                blur: 14,
                 spread: 0,
                 color: Color32::from_rgba_unmultiplied(0, 0, 0, 14),
+            }
+        }
+    }
+
+    pub fn floating_shadow(self) -> Shadow {
+        if self.dark {
+            Shadow {
+                offset: [0, 6],
+                blur: 20,
+                spread: 0,
+                color: Color32::from_rgba_unmultiplied(0, 0, 0, 90),
+            }
+        } else {
+            Shadow {
+                offset: [0, 6],
+                blur: 20,
+                spread: 0,
+                color: Color32::from_rgba_unmultiplied(0, 0, 0, 22),
             }
         }
     }
@@ -147,8 +201,8 @@ pub fn apply_theme(ctx: &egui::Context, dark: bool, font_scale: f32) -> Palette 
     visuals.window_corner_radius = CornerRadius::same(Radius::CARD as u8);
     visuals.window_stroke = Stroke::new(1.0_f32, palette.hairline);
     visuals.window_shadow = palette.paper_shadow();
-    visuals.popup_shadow = palette.paper_shadow();
-    visuals.selection.bg_fill = palette.accent.gamma_multiply(0.22);
+    visuals.popup_shadow = palette.floating_shadow();
+    visuals.selection.bg_fill = palette.accent.gamma_multiply(0.20);
     visuals.selection.stroke = Stroke::new(1.0_f32, palette.accent);
 
     let r = CornerRadius::same(Radius::CONTROL as u8);
@@ -160,13 +214,13 @@ pub fn apply_theme(ctx: &egui::Context, dark: bool, font_scale: f32) -> Palette 
 
     visuals.widgets.inactive.bg_fill = palette.raised;
     visuals.widgets.inactive.weak_bg_fill = palette.raised;
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, palette.hairline);
+    visuals.widgets.inactive.bg_stroke = Stroke::NONE;
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, palette.text_primary);
     visuals.widgets.inactive.corner_radius = r;
 
     visuals.widgets.hovered.bg_fill = palette.raised;
     visuals.widgets.hovered.weak_bg_fill = palette.raised;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, palette.hairline);
+    visuals.widgets.hovered.bg_stroke = Stroke::NONE;
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, palette.text_primary);
     visuals.widgets.hovered.corner_radius = r;
     visuals.widgets.hovered.expansion = 0.0;
@@ -188,7 +242,7 @@ pub fn apply_theme(ctx: &egui::Context, dark: bool, font_scale: f32) -> Palette 
     style.text_styles = [
         (
             TextStyle::Small,
-            FontId::new(TypeScale::META * scale, FontFamily::Proportional),
+            FontId::new(TypeScale::CAPTION * scale, FontFamily::Proportional),
         ),
         (
             TextStyle::Body,
@@ -196,11 +250,11 @@ pub fn apply_theme(ctx: &egui::Context, dark: bool, font_scale: f32) -> Palette 
         ),
         (
             TextStyle::Button,
-            FontId::new(TypeScale::BODY * scale, FontFamily::Proportional),
+            FontId::new(TypeScale::BODY * scale, medium_family()),
         ),
         (
             TextStyle::Heading,
-            FontId::new(TypeScale::TITLE * scale, FontFamily::Proportional),
+            FontId::new(TypeScale::TITLE * scale, semibold_family()),
         ),
         (
             TextStyle::Monospace,
