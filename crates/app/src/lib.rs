@@ -393,7 +393,7 @@ fn show_text_document(
 ) {
     egui::ScrollArea::vertical().show(ui, |ui| {
         let avail_w = ui.available_width();
-        let page_w = (avail_w - Spacing::LG * 2.0).min(720.0).max(200.0);
+        let page_w = (avail_w - Spacing::LG * 2.0).clamp(200.0, 720.0);
         let side = ((avail_w - page_w) * 0.5).max(Spacing::SM);
 
         egui::Frame::NONE
@@ -503,7 +503,7 @@ fn show_card_screen(
 ) -> bool {
     let mut show_text = false;
     let avail_w = ui.available_width();
-    let card_w = (avail_w - Spacing::LG * 2.0).min(420.0).max(220.0);
+    let card_w = (avail_w - Spacing::LG * 2.0).clamp(220.0, 420.0);
     let side = ((avail_w - card_w) * 0.5).max(Spacing::SM);
 
     egui::Frame::NONE

@@ -23,7 +23,6 @@ sniff.workspace = true
 strings.workspace = true
 ui-kit.workspace = true
 platform-android.workspace = true
-log.workspace = true
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 eframe = { version = "0.31", default-features = false, features = ["accesskit", "default_fonts", "glow", "x11", "wayland"] }
@@ -32,6 +31,7 @@ eframe = { version = "0.31", default-features = false, features = ["accesskit", 
 eframe = { version = "0.31", default-features = false, features = ["android-native-activity", "default_fonts", "glow"] }
 winit = "0.30"
 android_logger = "0.15"
+log.workspace = true
 
 [dev-dependencies]
 egui_kittest.workspace = true
