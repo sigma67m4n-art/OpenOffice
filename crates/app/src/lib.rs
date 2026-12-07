@@ -100,6 +100,10 @@ impl OpenOfficeApp {
         if !self.fonts_installed {
             self.fonts_installed = true;
             ui_kit::install_system_fonts(ctx);
+            // egui applies set_fonts on the next frame; repaint once before using
+            // custom medium/semibold font families.
+            ctx.request_repaint();
+            return;
         }
 
         let palette = if !self.theme_initialized {
@@ -687,7 +691,12 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
     if let Err(err) = eframe::run_native(
         strings::APP_NAME,
         options,
-        Box::new(|_cc| Ok(Box::new(OpenOfficeApp::from_android()))),
+        Box::new(|cc| {
+            ui_kit::install_system_fonts(&cc.egui_ctx);
+            let mut app = OpenOfficeApp::from_android();
+            app.fonts_installed = true;
+            Ok(Box::new(app))
+        }),
     ) {
         log::error!("eframe exited with error: {err}");
     }
