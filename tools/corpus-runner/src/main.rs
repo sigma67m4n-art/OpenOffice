@@ -50,10 +50,14 @@ fn main() -> ExitCode {
         let doc = engine::open(name, bytes, limits);
         let entry = by_format.entry(doc.kind.label()).or_default();
         match &doc.view {
-            DocumentView::Spreadsheet { banner: None, .. }
+            DocumentView::RichDoc { banner: None, .. }
+            | DocumentView::Spreadsheet { banner: None, .. }
             | DocumentView::Pdf { .. }
             | DocumentView::Text { banner: None, .. } => entry.full += 1,
-            DocumentView::Spreadsheet {
+            DocumentView::RichDoc {
+                banner: Some(_), ..
+            }
+            | DocumentView::Spreadsheet {
                 banner: Some(_), ..
             }
             | DocumentView::Text {

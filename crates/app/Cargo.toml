@@ -18,6 +18,7 @@ egui.workspace = true
 eframe.workspace = true
 engine.workspace = true
 extract.workspace = true
+fmt-doc.workspace = true
 fmt-sheet.workspace = true
 fmt-pdf.workspace = true
 guard.workspace = true

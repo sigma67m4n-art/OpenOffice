@@ -2,6 +2,7 @@
 //! fluid motion principles. Runs as an Android NativeActivity (`cdylib`) and as
 //! a desktop test target.
 
+mod doc_view;
 mod history;
 mod pdf_view;
 mod sheet_view;
@@ -35,6 +36,7 @@ pub struct OpenOfficeApp {
     view_spring: Spring,
     doc_zoom: Spring,
     image_cache: ImageCache,
+    rich_image_cache: doc_view::DocImageCache,
     sheet_view: sheet_view::SheetViewState,
     pdf_view: pdf_view::PdfViewState,
     fonts_installed: bool,
@@ -74,6 +76,7 @@ impl OpenOfficeApp {
             },
             doc_zoom: Spring::smooth(1.0),
             image_cache: HashMap::new(),
+            rich_image_cache: HashMap::new(),
             sheet_view: sheet_view::SheetViewState::default(),
             pdf_view: pdf_view::PdfViewState::default(),
             fonts_installed: false,
@@ -110,6 +113,7 @@ impl OpenOfficeApp {
         self.view_spring.set_target(1.0);
         self.doc_zoom.snap(1.0);
         self.image_cache.clear();
+        self.rich_image_cache.clear();
         self.sheet_view.reset();
         self.pdf_view.reset();
     }
@@ -537,7 +541,7 @@ impl OpenOfficeApp {
                         palette,
                     );
                 }
-                DocumentView::Text { .. } => {
+                DocumentView::RichDoc { .. } | DocumentView::Text { .. } => {
                     show_text_zoom_bar(
                         ctx,
                         &mut self.doc_zoom,
@@ -555,6 +559,18 @@ impl OpenOfficeApp {
             .show(ctx, |ui| {
                 if let Some(doc) = self.active.as_ref() {
                     match &doc.view {
+                        DocumentView::RichDoc { doc: rich, banner } => {
+                            doc_view::show(
+                                ctx,
+                                ui,
+                                rich,
+                                *banner,
+                                self.doc_zoom.value,
+                                &mut self.rich_image_cache,
+                                self.prefs.bottom_inset,
+                                palette,
+                            );
+                        }
                         DocumentView::Spreadsheet { workbook, banner } => {
                             sheet_view::show_grid(
                                 ui,

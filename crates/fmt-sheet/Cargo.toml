@@ -10,7 +10,9 @@ description = "Spreadsheet reader for XLSX, XLS, XLSB, ODS (via calamine) and CS
 calamine.workspace = true
 extract.workspace = true
 guard.workspace = true
+quick-xml.workspace = true
 sniff.workspace = true
+zip.workspace = true
 
 [lints.clippy]
 unwrap_used = "deny"

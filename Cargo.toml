@@ -13,6 +13,7 @@ publish = false
 sniff = { path = "crates/sniff" }
 guard = { path = "crates/guard" }
 extract = { path = "crates/extract" }
+fmt-doc = { path = "crates/fmt-doc" }
 fmt-sheet = { path = "crates/fmt-sheet" }
 fmt-pdf = { path = "crates/fmt-pdf" }
 engine = { path = "crates/engine" }

@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use extract::{ExtractError, Section, SectionLabel};
+use fmt_doc::RichDocument;
 use fmt_pdf::{PdfDoc, PdfError};
 use fmt_sheet::Workbook;
 use guard::{GuardError, Limits};
@@ -31,6 +32,10 @@ pub enum InfoReason {
 
 #[derive(Debug, Clone)]
 pub enum DocumentView {
+    RichDoc {
+        doc: RichDocument,
+        banner: Option<BannerKind>,
+    },
     Spreadsheet {
         workbook: Workbook,
         banner: Option<BannerKind>,
@@ -73,10 +78,14 @@ impl OpenDocument {
 
     pub fn outcome_tag(&self) -> &'static str {
         match &self.view {
-            DocumentView::Spreadsheet { banner: None, .. }
+            DocumentView::RichDoc { banner: None, .. }
+            | DocumentView::Spreadsheet { banner: None, .. }
             | DocumentView::Pdf { .. }
             | DocumentView::Text { banner: None, .. } => "full",
-            DocumentView::Spreadsheet {
+            DocumentView::RichDoc {
+                banner: Some(_), ..
+            }
+            | DocumentView::Spreadsheet {
                 banner: Some(_), ..
             }
             | DocumentView::Text {
@@ -183,6 +192,18 @@ fn build_view(kind: FileKind, bytes: Arc<Vec<u8>>, limits: &Limits) -> DocumentV
                 looks_like_text: false,
             },
         };
+    }
+    if matches!(kind, FileKind::Docx | FileKind::Odt) {
+        if let Ok(doc) = fmt_doc::parse(kind, &bytes, limits) {
+            let banner = if doc.truncated {
+                Some(BannerKind::Truncated)
+            } else if doc.partial {
+                Some(BannerKind::Partial)
+            } else {
+                None
+            };
+            return DocumentView::RichDoc { doc, banner };
+        }
     }
     if matches!(
         kind,

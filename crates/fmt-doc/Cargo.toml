@@ -1,0 +1,19 @@
+[package]
+name = "fmt-doc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Rich document parser for DOCX and ODT (headings, styled runs, lists, tables, images)"
+
+[dependencies]
+guard.workspace = true
+quick-xml.workspace = true
+sniff.workspace = true
+zip.workspace = true
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
