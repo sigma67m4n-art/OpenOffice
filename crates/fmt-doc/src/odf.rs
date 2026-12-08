@@ -8,8 +8,8 @@ use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
 
 use crate::{
-    local_name, Align, DocBlock, DocError, Paragraph, RichDocument, RunStyle, Table, TableCell,
-    TableRow, TextRun,
+    local_name, Align, CellContent, DocBlock, DocError, DocImage, PageSetup, Paragraph,
+    RichDocument, RunStyle, Table, TableCell, TableRow, TextRun,
 };
 
 const MAX_IMAGES: usize = 64;
@@ -89,9 +89,13 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<RichDocument, DocError> {
                         });
                         text_buf.clear();
                     }
-                    b"image" if current_table.is_none() => {
+                    b"image" => {
                         if let Some(img) = load_odf_image(&e, &mut archive, &mut images_left) {
-                            blocks.push(img);
+                            if let Some(cell) = current_cell.as_mut() {
+                                cell.content.push(CellContent::Image(img));
+                            } else if current_table.is_none() {
+                                blocks.push(DocBlock::Image(img));
+                            }
                         }
                     }
                     _ => {}
@@ -121,9 +125,13 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<RichDocument, DocError> {
                         limits.max_text_chars,
                         &mut truncated,
                     ),
-                    b"image" if current_table.is_none() => {
+                    b"image" => {
                         if let Some(img) = load_odf_image(&e, &mut archive, &mut images_left) {
-                            blocks.push(img);
+                            if let Some(cell) = current_cell.as_mut() {
+                                cell.content.push(CellContent::Image(img));
+                            } else if current_table.is_none() {
+                                blocks.push(DocBlock::Image(img));
+                            }
                         }
                     }
                     _ => {}
@@ -159,7 +167,7 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<RichDocument, DocError> {
                             }
                             if let Some(cell) = current_cell.as_mut() {
                                 if !p.is_empty() {
-                                    cell.paragraphs.push(p);
+                                    cell.content.push(CellContent::Paragraph(p));
                                 }
                             } else if !p.is_empty() {
                                 blocks.push(DocBlock::Paragraph(p));
@@ -208,6 +216,10 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<RichDocument, DocError> {
 
     Ok(RichDocument {
         blocks,
+        header: Vec::new(),
+        footer: Vec::new(),
+        page_setup: PageSetup::default(),
+        default_size_pt: 11.0,
         partial,
         truncated,
     })
@@ -217,7 +229,7 @@ fn load_odf_image(
     e: &BytesStart<'_>,
     archive: &mut zip::ZipArchive<Cursor<&[u8]>>,
     images_left: &mut usize,
-) -> Option<DocBlock> {
+) -> Option<DocImage> {
     if *images_left == 0 {
         return None;
     }
@@ -235,7 +247,12 @@ fn load_odf_image(
     }
     *images_left = images_left.saturating_sub(1);
     let name = path.rsplit('/').next().unwrap_or(path).to_owned();
-    Some(DocBlock::Image { name, bytes })
+    Some(DocImage {
+        name,
+        bytes,
+        width_pt: None,
+        height_pt: None,
+    })
 }
 
 fn attr_val(e: &BytesStart<'_>, wanted_local: &[u8]) -> Option<String> {

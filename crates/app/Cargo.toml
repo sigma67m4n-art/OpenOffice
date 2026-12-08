@@ -39,6 +39,7 @@ log.workspace = true
 
 [dev-dependencies]
 egui_kittest.workspace = true
+zip.workspace = true
 
 [lints.clippy]
 unwrap_used = "deny"

@@ -8,6 +8,7 @@ description = "Spreadsheet reader for XLSX, XLS, XLSB, ODS (via calamine) and CS
 
 [dependencies]
 calamine.workspace = true
+cfb.workspace = true
 extract.workspace = true
 guard.workspace = true
 quick-xml.workspace = true
