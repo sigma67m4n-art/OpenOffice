@@ -448,7 +448,7 @@ fn build_paragraph_job(
 
         let line_mult = p
             .line_spacing
-            .unwrap_or_else(|| if p.heading > 0 { 1.22 } else { 1.4 });
+            .unwrap_or(if p.heading > 0 { 1.22 } else { 1.4 });
         let mut fmt = TextFormat {
             font_id: FontId::new(px, family),
             color,
@@ -639,7 +639,7 @@ fn render_table(
                     let bg = cell
                         .shading
                         .map(|[r, g, b]| Color32::from_rgb(r, g, b))
-                        .or_else(|| {
+                        .or({
                             if (is_header || r_idx == 0) && !tbl.borders.explicit {
                                 Some(TABLE_HEADER_BG)
                             } else {
