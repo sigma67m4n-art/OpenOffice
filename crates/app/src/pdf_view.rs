@@ -8,7 +8,7 @@ use eframe::egui::{
 use fmt_pdf::PdfDoc;
 use ui_kit::{widgets, Palette, Radius, Spacing, Spring, TypeScale};
 
-const MAX_CACHED_PAGES: usize = 4;
+const MAX_CACHED_PAGES: usize = 2;
 
 struct CachedPage {
     page_index: usize,
@@ -53,7 +53,7 @@ impl PdfViewState {
         render_scale: f32,
         defer_reraster: bool,
     ) -> Option<TextureHandle> {
-        let zoom_bucket = (render_scale * 4.0).round().clamp(2.0, 16.0) as u16;
+        let zoom_bucket = (render_scale * 4.0).round().clamp(2.0, 24.0) as u16;
         if let Some(hit) = self
             .cache
             .iter()
@@ -215,8 +215,8 @@ pub fn show_page(
     let display_scale = fit_scale * state.zoom.value;
     let display_size = vec2(pt_w * display_scale, pt_h * display_scale);
 
-    let ppp = ctx.pixels_per_point().clamp(1.0, 3.0);
-    let raster_scale = (display_scale * ppp).clamp(0.5, 3.5);
+    let ppp = ctx.pixels_per_point().clamp(1.0, 4.0);
+    let raster_scale = (display_scale * ppp).clamp(0.5, 6.0);
     let defer_reraster = state.pinching || !state.zoom.is_settled();
     let texture = state.get_or_render(ctx, doc, state.page, raster_scale, defer_reraster);
 

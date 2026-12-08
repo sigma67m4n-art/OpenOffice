@@ -344,7 +344,7 @@ fn decode_image(
     let raw = bytes.to_vec();
     let decoded = guard::catch(move || {
         let img = image::load_from_memory(&raw).ok()?;
-        let max_side = 1280u32;
+        let max_side = 4096u32;
         let img = if img.width() > max_side || img.height() > max_side {
             img.thumbnail(max_side, max_side)
         } else {

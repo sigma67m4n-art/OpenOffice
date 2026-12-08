@@ -10,7 +10,7 @@ use hayro::hayro_syntax::{LoadPdfError, Pdf};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
 
-const MAX_RENDER_DIMENSION: f32 = 2048.0;
+const MAX_RENDER_DIMENSION: f32 = 4096.0;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PdfError {
@@ -92,7 +92,7 @@ impl PdfDoc {
     pub fn render_page(&self, index: usize, scale: f32) -> Option<RenderedPage> {
         let [w, h] = self.page_size(index)?;
         let max_side = w.max(h).max(1.0);
-        let safe_scale = scale.clamp(0.25, 4.0).min(MAX_RENDER_DIMENSION / max_side);
+        let safe_scale = scale.clamp(0.25, 6.0).min(MAX_RENDER_DIMENSION / max_side);
 
         let pdf = Arc::clone(&self.pdf);
         guard::catch(move || {
