@@ -445,8 +445,10 @@ fn decode_biff8_chars(data: &[u8], cch: usize, utf16: bool) -> Option<String> {
         let need = cch.checked_mul(2)?;
         let slice = data.get(..need)?;
         let units: Vec<u16> = slice
-            .chunks_exact(2)
-            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&pair| u16::from_le_bytes(pair))
             .collect();
         Some(String::from_utf16_lossy(&units))
     } else {
@@ -471,7 +473,7 @@ fn le_u32(buf: &[u8], off: usize) -> Option<u32> {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
 

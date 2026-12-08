@@ -10,8 +10,8 @@ use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
 
 use crate::{
-    biff8_indexed_color, BorderEdge, BorderStyle, CellAlign, CellBorders, CellStyle, CellVAlign,
-    MergedRange, SheetExtras,
+    biff8_indexed_color, BorderStyle, CellAlign, CellBorders, CellStyle, CellVAlign, MergedRange,
+    SheetExtras,
 };
 
 const MAX_XML_BYTES: u64 = 16 * 1024 * 1024;

@@ -774,8 +774,10 @@ fn draw_excel_edge(
     let scaled_w = (width * z.clamp(0.75, 1.5)).clamp(0.8, 3.6);
 
     if edge.style == BorderStyle::Dashed {
-        painter.dashed_line(
-            &[pos2(x0, y0), pos2(x1, y1)],
+        draw_dashed_segment(
+            painter,
+            pos2(x0, y0),
+            pos2(x1, y1),
             Stroke::new(scaled_w, color),
             3.5,
             2.5,
@@ -794,6 +796,29 @@ fn draw_excel_edge(
             [pos2(x0 + dx, y0 + dy), pos2(x1 + dx, y1 + dy)],
             Stroke::new(scaled_w, color),
         );
+    }
+}
+
+fn draw_dashed_segment(
+    painter: &egui::Painter,
+    p0: egui::Pos2,
+    p1: egui::Pos2,
+    stroke: Stroke,
+    dash: f32,
+    gap: f32,
+) {
+    let delta = p1 - p0;
+    let total = delta.length();
+    if total <= 0.5 {
+        return;
+    }
+    let dir = delta / total;
+    let step = (dash + gap).max(1.0);
+    let mut dist = 0.0_f32;
+    while dist < total {
+        let end = (dist + dash).min(total);
+        painter.line_segment([p0 + dir * dist, p0 + dir * end], stroke);
+        dist += step;
     }
 }
 

@@ -388,11 +388,7 @@ fn render_paragraph(ui: &mut egui::Ui, p: &Paragraph, max_w: f32, default_pt: f3
         );
     }
 
-    let after = if p.heading > 0 {
-        p.space_after_pt.max(4.0)
-    } else {
-        p.space_after_pt.max(4.0)
-    };
+    let after = p.space_after_pt.max(4.0);
     ui.add_space((after * z).min(24.0));
 }
 
@@ -881,8 +877,10 @@ fn draw_doc_border(
     let w = (base_w * z).clamp(0.75, 4.5);
 
     if side.kind == BorderKind::Dashed {
-        painter.dashed_line(
-            &[pos2(x0, y0), pos2(x1, y1)],
+        draw_dashed_segment(
+            painter,
+            pos2(x0, y0),
+            pos2(x1, y1),
             Stroke::new(w, color),
             4.0,
             3.0,
@@ -900,6 +898,29 @@ fn draw_doc_border(
         let p0 = Pos2::new(x0 + dx, y0 + dy);
         let p1 = Pos2::new(x1 + dx, y1 + dy);
         painter.line_segment([p0, p1], Stroke::new(w, color));
+    }
+}
+
+fn draw_dashed_segment(
+    painter: &egui::Painter,
+    p0: Pos2,
+    p1: Pos2,
+    stroke: Stroke,
+    dash: f32,
+    gap: f32,
+) {
+    let delta = p1 - p0;
+    let total = delta.length();
+    if total <= 0.5 {
+        return;
+    }
+    let dir = delta / total;
+    let step = (dash + gap).max(1.0);
+    let mut dist = 0.0_f32;
+    while dist < total {
+        let end = (dist + dash).min(total);
+        painter.line_segment([p0 + dir * dist, p0 + dir * end], stroke);
+        dist += step;
     }
 }
 
